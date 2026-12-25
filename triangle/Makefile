@@ -8,6 +8,9 @@ LDLIBS   =
 ifeq ($(OS),Windows_NT)
 # MinGW: clock_gettime is winpthreads'
 LDLIBS  += -lpthread
+# The engine recurses once per item of a list, and Windows gives a program
+# 1 MB of stack where macOS and Linux give 8.
+LDLIBS  += -Wl,--stack,8388608
 endif
 
 all: build/libtriangle.a build/test build/tri-components build/triangle
