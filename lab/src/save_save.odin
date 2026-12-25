@@ -322,6 +322,20 @@ save :: proc(world: ^World, committer: ^Committer, domains: []Saved_System) -> s
 }
 
 
+/* The hash of all a save keeps of the simulation: the world's state
+ * (world_state_hash), and what each saved system keeps itself, by its lines. */
+state_hash :: proc(world: ^World, systems: []Saved_System) -> u64 {
+	h := world_state_hash(world)
+	for s in systems {
+		for line in s.saved_state(s.data) {
+			for k in 0 ..< len(line) do h = mix(h ~ u64(line[k]))
+			h = mix(h ~ 0xff)
+		}
+	}
+	return h
+}
+
+
 /* The lines a save keeps for the named domain, for -restoreSavedState:. */
 // In the temporary allocator.
 saved_domain_state :: proc(text: string, domain: string) -> []string {

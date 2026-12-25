@@ -1,10 +1,10 @@
-// Generated from Triangle content 3cf1bed7c199f0cb: do not edit. Type IDs are valid
+// Generated from Triangle content a19bf03da9f2a150: do not edit. Type IDs are valid
 // only for this content; regenerate when it changes.
 package lab
 
 import tri "../../triangle/odin/triangle"
 
-CONTENT_HASH :: 0x3cf1bed7c199f0cb
+CONTENT_HASH :: 0xa19bf03da9f2a150
 
 // Becoming, from #Becoming
 Becoming :: struct {

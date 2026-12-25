@@ -113,7 +113,7 @@
 // operation it started since has completed (with `lately`, started no
 // longer ago than that, too: a kept goal done again and again).
 #Looked:  #Condition & { looked: text }
-#Did:     #Condition & { did: text, lately: time }
+#Did:     #Condition & { did: text @names(operations, stowing, going), lately: time }
 // A condition that holds when nothing the agent believes in fits it: no
 // referents for its `find` slots (those bound already keep theirs) for
 // which `match` holds. What it hasn't seen it doesn't believe in, so an
@@ -151,7 +151,7 @@
 // serve every topic, whatever its slots are called. What the subgoal's
 // done binds joins the method's under the method's names.
 #With:       { binds: text, to: text }
-#Achieve:    #MethodStep & { subgoal: text, with: [...#With] }
+#Achieve:    #MethodStep & { subgoal: text @names(goals), with: [...#With] }
 // Going where it hasn't been: a step toward the nearest tile it has never
 // seen, beside ground of the terrain kind `beside` that it has (the woods.
 // edge, to find trees).
@@ -159,7 +159,7 @@
 // Wandering: a step to a tile no more than `radius` away, on ground of the
 // terrain kind `over`, chosen afresh each time (hunting/'s animals).
 #Wander:     #MethodStep & { radius: int, over: text }
-#Do:         #MethodStep & { op: text, object: text, target: text, units: int, says: #Utterance, regarding: text }
+#Do:         #MethodStep & { op: text @names(operations, stowing, going), object: text, target: text, units: int, says: #Utterance, regarding: text }
 
 // A way to achieve a goal. Its alternatives are tried by `rank`, lowest first,
 // skipping those that have failed since the goal was adopted; the first whose
@@ -179,7 +179,7 @@
 #Scored: #Intent & { score: [...#Consideration] }
 
 #Method: #Scored & {
-    goal:      text
+    goal:      text @names(goals)
     rank:      int
     pre:       #Condition
     seeks:     #Thing
@@ -187,7 +187,7 @@
     places:    *0 | int & >=0 & <=100
     threshold: *1000 | int & >=0 & <=1000
     steps:     [...#MethodStep]
-    onUnknown: text
+    onUnknown: text @names(goals)
     ofTrade:   text
     sequence:  *false | true
     ends:      *false | true
@@ -269,5 +269,5 @@
 // household's two), and with nothing given, left to the goal's methods to
 // find.
 #Binding: { binding: text, own: *"" | text }
-#Keeps:   { keep: text, opens: time & >=0ms & <=1d, closes: time & >=0ms & <=2d, dutyTo: *"routine" | text, bindings: [...#Binding] }
+#Keeps:   { keep: text @names(goals), opens: time & >=0ms & <=1d, closes: time & >=0ms & <=2d, dutyTo: *"routine" | text, bindings: [...#Binding] }
 #Routine: { keeps: [...#Keeps], recurs: *1d | time & >=1s & <=1000d, starts: *0ms | time & >=0ms & <=1000d }

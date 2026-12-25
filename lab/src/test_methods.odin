@@ -1,6 +1,8 @@
 package lab
 
 import "core:fmt"
+import "core:strings"
+import tri "../../triangle/odin/triangle"
 
 /*
  * Methods as whole ways (METHODS.md). Decision 5: a goal achieved beneath
@@ -129,4 +131,92 @@ test_errand_window :: proc() {
 	bg_check(agency_since_window(&m, 0, now) == 7 * 3600 * 1000)
 	m.intentions[1].commitment = 0               /* no commitment: since the goal was adopted */
 	bg_check(agency_since_window(&m, 1, now) == now)
+}
+
+
+/*
+ * Every slot a goal, a method or a routine names in text is a slot of the
+ * frames it is written in (REVIEW.md §3.3, proposal 3): what a condition's
+ * `find` binds, a feature of what it matches; what a method searches, does
+ * something to or passes on, one of its goal's frame, its own `pre`'s, or
+ * one a subgoal of its binds; what a `with` binds, one of the subgoal's. A
+ * misspelt slot would be found unbound, by whichever run first came to it.
+ */
+@(private = "file")
+test_frame :: proc(tc: ^tri.Content, condition: ^tri.Node, slots: ^map[string]bool) {
+	frame := tri.at(tc, condition, "match") if condition != nil else nil
+	if frame == nil do return
+	type := tri.node_type(frame)
+	for i in 0 ..< tri.type_feature_count(tc, type) {
+		name := string(tri.type_feature(tc, type, i))         /* with its package, where two have one */
+		slots[name[strings.last_index_byte(name, '.') + 1:]] = true
+	}
+}
+
+@(private = "file")
+test_named :: proc(tc: ^tri.Content, node: ^tri.Node, path: cstring, slots: map[string]bool, where_: string) -> bool {
+	buf: [64]u8
+	if node == nil || !text_at(tc, node, path, buf[:]) do return true
+	name := string(cstring(&buf[0]))
+	if name == "" || name in slots do return true
+	fmt.printf("    %s: %s names no slot of its frames: %q\n", where_, path, name)
+	return false
+}
+
+@(private = "file")
+test_find_named :: proc(tc: ^tri.Content, condition: ^tri.Node, where_: string) -> bool {
+	if condition == nil || tri.at(tc, condition, "match") == nil do return true
+	slots := make(map[string]bool, context.temp_allocator)
+	test_frame(tc, condition, &slots)
+	for find := tri.at(tc, condition, "find"); find != nil; find = tri.at(tc, find, "rest") {
+		if !test_named(tc, find, "first", slots, where_) do return false
+	}
+	return true
+}
+
+test_slots_named :: proc() {
+	tc := world_tri(test_world(1))
+	goals, methods := tri.family_index(tc, "goals"), tri.family_index(tc, "methods")
+	bg_check(tri.index_count(goals) > 50 && tri.index_count(methods) > 100)
+	wrong := 0
+	for i in 0 ..< tri.index_count(goals) {
+		name := string(cstring(tri.index_tag(goals, i)))
+		if !test_find_named(tc, tri.at(tc, tri.index_pattern(goals, i), "done"), name) do wrong += 1
+	}
+	for i in 0 ..< tri.index_count(methods) {
+		name   := string(cstring(tri.index_tag(methods, i)))
+		method := tri.index_pattern(methods, i)
+		pre    := tri.at(tc, method, "pre")
+		if !test_find_named(tc, pre, name) do wrong += 1
+		slots  := make(map[string]bool, context.temp_allocator)
+		test_frame(tc, pre, &slots)
+		goal: [64]u8
+		if text_at(tc, method, "goal", goal[:]) do test_frame(tc, tri.at(tc, tri.pattern(tc, cstring(&goal[0])), "done"), &slots)
+		for steps := tri.at(tc, method, "steps"); steps != nil; steps = tri.at(tc, steps, "rest") {
+			step := tri.at(tc, steps, "first")
+			if step == nil do break
+			if text_at(tc, step, "subgoal", goal[:]) {
+				under := make(map[string]bool, context.temp_allocator)
+				test_frame(tc, tri.at(tc, tri.pattern(tc, cstring(&goal[0])), "done"), &under)
+				for with := tri.at(tc, step, "with"); with != nil; with = tri.at(tc, with, "rest") {
+					w := tri.at(tc, with, "first")
+					if w == nil do break
+					if !test_named(tc, w, "binds", under, name) do wrong += 1
+				}
+				for slot in under do slots[slot] = true
+			}
+		}
+		if !test_named(tc, method, "search", slots, name) do wrong += 1
+		for steps := tri.at(tc, method, "steps"); steps != nil; steps = tri.at(tc, steps, "rest") {
+			step := tri.at(tc, steps, "first")
+			if step == nil do break
+			for path in ([?]cstring{"object", "target"}) do if !test_named(tc, step, path, slots, name) do wrong += 1
+			for with := tri.at(tc, step, "with"); with != nil; with = tri.at(tc, with, "rest") {
+				w := tri.at(tc, with, "first")
+				if w == nil do break
+				if !test_named(tc, w, "to", slots, name) do wrong += 1
+			}
+		}
+	}
+	bg_check(wrong == 0)
 }

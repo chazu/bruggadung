@@ -244,18 +244,27 @@ village_init_with_world :: proc(world: ^World, committer: ^Committer) -> ^Villag
 		self.error = fmt.aprintf("no village map: %s", why)
 		return self
 	}
-	committer_set_tracing(committer, false)             /* days of it: no trace kept */
-	self.activities = retain(activities_with_world(world, committer))
-	self.knowledge  = knowledge_init_with_world(world)
-	self.agency     = agency_init_with_world(world, committer, self.knowledge)
-	self.bodies     = bodies_init_with_world(world)
-	self.air        = atmosphere_init_with_world(world)
-	self.progressions = progressions_init_with_world(world)
-	self.game       = game_init_with_world(world)
-	self.perishing  = perishing_init_with_world(world)
-	self.scheduler  = scheduler_init_with_world(world, committer)
+	village_wire(self)
+	village_setup(self)
+	return self
+}
+
+
+/* The village's systems, on its world. */
+@(private = "file")
+village_wire :: proc(self: ^Village) {
+	committer_set_tracing(self.committer, false)             /* days of it: no trace kept */
+	self.activities = retain(activities_with_world(self.world, self.committer))
+	self.knowledge  = knowledge_init_with_world(self.world)
+	self.agency     = agency_init_with_world(self.world, self.committer, self.knowledge)
+	self.bodies     = bodies_init_with_world(self.world)
+	self.air        = atmosphere_init_with_world(self.world)
+	self.progressions = progressions_init_with_world(self.world)
+	self.game       = game_init_with_world(self.world)
+	self.perishing  = perishing_init_with_world(self.world)
+	self.scheduler  = scheduler_init_with_world(self.world, self.committer)
 	/* a diagnostic event is kept a day, then counted (KNOWLEDGE.md decision 21) */
-	world_set_history_window(world, 86400000)
+	world_set_history_window(self.world, 86400000)
 	agency_set_activities(self.agency, self.activities)
 	scheduler_add_domain(self.scheduler, bodies_as_domain(self.bodies))
 	scheduler_add_domain(self.scheduler, atmosphere_as_domain(self.air))
@@ -270,7 +279,46 @@ village_init_with_world :: proc(world: ^World, committer: ^Committer) -> ^Villag
 	scheduler_set_activities(self.scheduler, activities_as_activity_clock(self.activities))
 	scheduler_set_perception(self.scheduler, knowledge_as_perception_phase(self.knowledge))
 	scheduler_set_decision(self.scheduler, agency_as_decision_phase(self.agency))
-	village_setup(self)
+}
+
+
+/* What the village keeps outside its world, for a save. In the temporary
+ * allocator. */
+village_saved_systems :: proc(self: ^Village) -> []Saved_System {
+	return slice.clone([]Saved_System{
+		domain_as_saved_system(bodies_as_domain(self.bodies)),
+		domain_as_saved_system(atmosphere_as_domain(self.air)),
+		domain_as_saved_system(progressions_as_domain(self.progressions)),
+		domain_as_saved_system(game_as_domain(self.game)),
+		domain_as_saved_system(perishing_as_domain(self.perishing)),
+		knowledge_as_saved_system(self.knowledge),
+		agency_as_saved_system(self.agency),
+	}, context.temp_allocator)
+}
+
+
+/* A village saved (with village_saved_systems), gone on with: its world
+ * restored on the same content, its systems made anew and handed back what
+ * they kept. The larders and the rest that the checks watch are those of
+ * `like`, the village saved. nil with the reason if it can't be
+ * read. Its count 1. */
+village_restored :: proc(text: string, like: ^Village, error: ^string) -> ^Village {
+	deferred: []^Proposal_Group
+	position: u64
+	world := restore(text, world_content_build(like.world), &deferred, &position, error)
+	if world == nil do return nil
+	self := object_new(Village, village_dealloc)
+	self.world     = retain(world)
+	self.committer = retain(test_committer(world))
+	committer_set_position(self.committer, position)
+	committer_restore_deferred(self.committer, deferred)
+	village_wire(self)
+	for v in like.people do append(&self.people, v)
+	self.officer, self.days = like.officer, like.days
+	self.larders, self.stoves, self.woodpiles, self.coffers = like.larders, like.stoves, like.woodpiles, like.coffers
+	self.stalls, self.boards, self.pit, self.sign = like.stalls, like.boards, like.pit, like.sign
+	self.kept, self.keptMeat, self.keptRot = like.kept, like.keptMeat, like.keptRot
+	for s in village_saved_systems(self) do s.restore_saved_state(s.data, saved_domain_state(text, s.name(s.data)))
 	return self
 }
 
