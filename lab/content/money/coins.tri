@@ -13,6 +13,9 @@
 // - abstract: as reduced. Money as a coarse stock is planned
 //             (DETAIL_REGIMES.md).
 // - frozen:   the same: coins are things.
+// - deals:    what a coin is worth to one haggling is what it buys, more
+//             when the household has few (`coin_worth`; agency_coin_worth
+//             in src/agency_deals.odin).
 // - market:   a seller posts its pricing, by its stock; a buyer buys at a
 //             posted price no more than its own (market/).
 // - code:     agency_pricing (src/agency_agency.odin): a seller's stock is
@@ -48,6 +51,14 @@ coffer_look: #Look & { ofBlueprint: "coffer", look: "container.coffer" } @family
 // Twice the price with nothing to spare, the price at plenty, half at four
 // times that.
 let by_stock = [{ input: 0, output: 200 }, { input: 100, output: 100 }, { input: 400, output: 50 }]
+
+// What a coin is worth to an agent, haggling (deals/): what it buys, as the
+// agent has it (a portion of food's value to it over the last price it
+// knows for one), times this: `worth`, a percent, a curve over the coins it
+// believes its household has as a percent of `enough` of them (what a
+// household keeps in hand). Short of coins, each is worth more.
+#CoinWorth: { enough: int & >=1, worth: [...#Point] }
+coin_worth: #CoinWorth & { enough: 200, worth: by_stock }
 
 // Plenty: a household's grain for a month (fifty kilograms, two hundred
 // portions); twenty kilograms of venison, a fortnight's meat; a tonne of

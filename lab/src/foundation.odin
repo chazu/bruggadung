@@ -7,6 +7,18 @@ package lab
 
 import "core:strings"
 
+// A u64 written as "%d" prints one (a hash uses all its bits, which
+// ns_long_long_value would cut off at max(i64)): its digits, 0 without any.
+ns_unsigned_value :: proc(s: string) -> u64 {
+	v: u64 = 0
+	for c in transmute([]u8)s {
+		if c < '0' || c > '9' do break
+		v = v * 10 + u64(c - '0')
+	}
+	return v
+}
+
+
 // -longLongValue: leading spaces and tabs skipped, an optional sign, the
 // digits that follow; 0 if there are none; LLONG_MAX or LLONG_MIN past the
 // range.

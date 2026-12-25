@@ -6,30 +6,34 @@
 // - full:     an agent whose need's goal no method serves, and that wants
 //             in hand what a method needs, asks someone it knows for a
 //             thing like it, if the goal is worth more than asking costs
-//             it (its pride); a duty asks nothing yet. Whom: kin first,
-//             then those it believes have it, then the nearest; not those
-//             it believes live where it does (keep things in its own
-//             larder, or whose bed is by its own: its household). Seen
-//             just now, it goes to them; else to their house (where it
-//             has seen them keep things, or their bed: common knowledge,
-//             knowledge.tri's #Common), to wait for them. The one
-//             asked, if it answers at all (agency's social generator:
-//             trust, `helpful`), and has something like it in hand, or in
-//             its own containers near it (at home), haggles: each agrees
-//             to what meets its target, or offers the deal worth least to
-//             itself that does, or walks away with its patience spent.
-//             Agreed, it hands the thing over, from its hands or fetched
-//             from its own containers; a debt in kind or a loan is a
-//             commitment of the asker's to give as much again, or the
-//             very thing back.
+//             it (its pride). A duty's goal asks its household only, for
+//             the use of a means of it (`#Use`), agreed or refused at
+//             once. A need's, whom: kin first, then those it believes have
+//             it, then the nearest; not those it believes live where it
+//             does (keep things in its own larder, or whose bed is by its
+//             own: its household). Seen just now, it goes to them; else to
+//             their house (where it has seen them keep things, or their
+//             bed: common knowledge, knowledge.tri's #Common), to wait for
+//             them. The one asked, if it answers at all (agency's social
+//             generator: trust, `helpful`), and has something like it in
+//             hand, or in its own containers near it (at home), haggles:
+//             each agrees to what meets its target, or offers the deal
+//             worth least to itself that does, or walks away with its
+//             patience spent. Agreed, it hands the thing over, from its
+//             hands or fetched from its own containers; a debt in kind or
+//             a loan is a commitment of the asker's to give as much again,
+//             or the very thing back. Past its date, the lender asks for
+//             it back (`#Demand`), haggled; refused, it gives it up, and
+//             tells those it is loyal to (`#NeverRepaid`).
 // - reduced:  the same, decided on the cadence's beat.
 // - abstract: as reduced. A household provided for by its neighbours,
 //             below reduced, is open (DETAIL_REGIMES.md).
 // - frozen:   it doesn't decide, asks nothing, and answers nothing.
 // - talk:     each move is said (talk/talk.tri's `say`), heard by the one
 //             it is said to; an ask and an offer are questions, awaited.
-// - money:    a sale's coins are valued at a coin's worth (the code's
-//             BG_COIN_TENTHS: a portion of grain is four), asked only of
+// - money:    a sale's coins are valued at what a coin buys the agent, more
+//             when it has few (money/coins.tri's `coin_worth`; the code's
+//             BG_COIN_TENTHS while it knows no price), asked only of
 //             one seen holding them; what one spares goes by its stock
 //             against the kind's `plenty` (money/coins.tri's #Pricing);
 //             Scenario 3's `#Request` (money/money.tri) stays a plea, with
@@ -46,7 +50,10 @@
 //             wanted in hand, its place loosened), whom, valuing a deal,
 //             the target and the concession, `#HandOver`, debts and
 //             credits; constants BG_ASK_COST, BG_ASK_PEOPLE, BG_SPARE,
-//             BG_COIN_TENTHS. Giving some is declared (actions.tri).
+//             BG_COIN_TENTHS, BG_RECALL, BG_WARNING; the steps `#AskBack`
+//             and `#TellUnpaid`; what a hearer makes of `#NeverRepaid`
+//             (knowledge_never_repaid, src/know_knowledge_1.odin). Giving
+//             some is declared (actions.tri).
 // - hunger:   food asked for is valued by hunger/eating.tri's
 //             `food_kind_value`, raised by hunger.
 
@@ -66,12 +73,27 @@ package deals
 
 // A deal over a thing: given, nothing owed; in kind, as much again, some
 // time; lent, back by `term`, the very thing (`back: "same"`) or as much
-// again and `extra` more; or sold, for `sum` coins in all.
+// again and `extra` more; or sold, for `sum` coins in all. Or, among a
+// household, the use of it: for a duty done for them all (`towards`, a
+// goal), till the duty's window closes (`term`); nothing is owed.
 #Deal:     {}
 #Gift:     #Deal & {}
 #InKind:   #Deal & {}
-#Loan:     #Deal & { back: *"like" | "same", extra: *0 | int & >=0 & <=100, term: time & >=1ms & <=1000d }
+// (what has a term: a loan, a use, a repayment)
+#ForATime: #Deal & { term: time & >=0ms & <=1000d }
+#Loan:     #ForATime & { back: *"like" | "same", extra: *0 | int & >=0 & <=100, term: >=1ms }
 #ForCoins: #Deal & { sum: int & >=0 & <=100000 }
+#Use:      #ForATime & { towards: *"" | text }
+
+// A debt asked for back: so many of it `now`, the rest by a new term.
+#Repay: #ForATime & { now: int & >=0 & <=100000 }
+
+// A claim: someone like `holder` never gave the speaker back what they owed
+// it, something like `what`; owed as `agreed` (a loan, a sale), or in kind.
+#NeverRepaid: #Naming & { agreed: true | false }
+
+// Known of someone: they never repaid another, as that one says.
+#Defaulted: #Finding & {}
 
 // What is proposed: `howMany` things like `what`, on `deal`. An ask opens a
 // negotiation, saying how much the asker feels the need it is for
@@ -84,6 +106,9 @@ package deals
 #Offer:     #Question & #Proposing & {}
 #Agree:     #Proposing & {}
 #Refuse:    #Utterance & {}
+// Give back what you owe: a demand, by the one it is owed, of a debt past
+// its date; haggled as an ask is.
+#Demand:    #Question & #Proposing & {}
 #Repaid:    #Utterance & {}
 
 // Give some of what the actor holds: so many of a stack (coins, portions),
@@ -132,6 +157,46 @@ lend_it: #Method & {
     rank:  1
     pre:   { find: [], match: #Frame }
     steps: [#HandOver]
+} @family(methods)
+
+// A debt past its date: asked for back, of the one that owes it (`to`,
+// bound), by the lender, within a week; tried again every six hours while
+// they aren't to be found, or didn't answer. The step is the code's.
+#AskBack: #MethodStep & {}
+
+asked_back: #Goal & {
+    title: "ask for it back"
+    kept:  true
+    retry: 6h
+    done:  #Did & { did: "say", lately: 1min }
+} @family(goals)
+
+ask_for_it_back: #Method & {
+    title: "ask for it back"
+    goal:  "asked_back"
+    rank:  1
+    pre:   { find: [], match: #Frame }
+    steps: [#AskBack]
+} @family(methods)
+
+// Refused, or never had back: those the lender is loyal to (`to`, bound)
+// told of the one that owed it (`of`), within two days; tried again every
+// hour until it has said so.
+#TellUnpaid: #MethodStep & {}
+
+debt_told: #Goal & {
+    title: "tell of a debt unpaid"
+    kept:  true
+    retry: 1h
+    done:  #Did & { did: "say", lately: 1min }
+} @family(goals)
+
+tell_of_it: #Method & {
+    title: "tell of it"
+    goal:  "debt_told"
+    rank:  1
+    pre:   { find: [], match: #Frame }
+    steps: [#TellUnpaid]
 } @family(methods)
 
 // A debt in kind or a loan: as much again given back to the creditor, by the

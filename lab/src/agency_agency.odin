@@ -374,7 +374,7 @@ strncpy :: proc(dst: []u8, src: cstring, n: int) {
 
 /* The text at `path` (the node itself for nil), without its quotes. false when
  * there is none, or it is left open. */
-@(private = "file")
+@(private)
 text_at :: proc(tc: ^tri.Content, node: ^tri.Node, path: cstring, buf: []u8) -> bool {
 	tmp: [256]u8
 
@@ -2297,6 +2297,17 @@ agency_follow :: proc(self: ^Agency, m: ^Motivation, method: cstring, index: i32
 			agency_fail(self, m, index, fmt.tprintf("%s: %s", str(title[:]), why))
 			return false
 		}
+		/* asking for a debt back, and telling of one never repaid (content/
+		 * deals/) */
+		if tri.type_named(tc, "#AskBack") != 0 && tri.node_type(step) == tri.type_named(tc, "#AskBack") ||
+		   tri.type_named(tc, "#TellUnpaid") != 0 && tri.node_type(step) == tri.type_named(tc, "#TellUnpaid") {
+			asks := tri.node_type(step) == tri.type_named(tc, "#AskBack")
+			why  := agency_ask_back(self, m, store, me, str(title[:]), b, n) if asks else
+			        agency_tell_unpaid(self, m, store, me, str(title[:]), b, n)
+			if why == "" do return true
+			agency_fail(self, m, index, fmt.tprintf("%s: %s", str(title[:]), why))
+			return false
+		}
 		/* buying a lot (content/market/'s #Purchase): asked, or on the way */
 		if tri.type_named(tc, "#Purchase") != 0 && tri.node_type(step) == tri.type_named(tc, "#Purchase") {
 			why := agency_purchase(self, m, store, me, step, str(title[:]), b, n)
@@ -2845,7 +2856,7 @@ agency_lot :: proc(self: ^Agency, node: ^tri.Node, b: [^]Slot_Binding, n: i32, s
 
 
 /* A unit's mass, of its blueprint: a stack's unit, else the whole. */
-@(private = "file")
+@(private)
 agency_unit_mass :: proc(self: ^Agency, u: cstring) -> i64 {
 	tc   := world_tri(self.world)
 	each := int_at(tc, tri.pattern(tc, u), "unitMass", 0)
@@ -2878,7 +2889,7 @@ agency_cheapest :: proc(self: ^Agency, store: ^Knowledge_Store, me: ^Referent, u
 /* Its purse, as it believes: the coins in its hand, or those in what
  * hangs at its belt (a pouch, content/leatherwork/), whichever are more;
  * and how many they are. 0 with none. */
-@(private = "file")
+@(private)
 agency_purse :: proc(self: ^Agency, store: ^Knowledge_Store) -> (purse: u32, coins: i64) {
 	tc    := world_tri(self.world)
 	arena := tri.arena_new()
@@ -3562,7 +3573,7 @@ agency_suspicion :: proc(self: ^Agency, consideration: ^tri.Node, place: u32, st
 
 
 /* Whether the referent is believed of the kind (any, without one). */
-@(private = "file")
+@(private)
 agency_referent_is_of :: proc(self: ^Agency, r: ^Referent, kind: ^tri.Node) -> bool {
 	if kind == nil do return true
 	if r == nil || r.kind == nil do return false
@@ -4633,6 +4644,11 @@ agency_saved_state :: proc(self: ^Agency) -> []string {
 		if m.routine do append(&lines, fmt.tprintf("routine %d", m.agent))
 		if m.explore do append(&lines, fmt.tprintf("explore %d", m.agent))
 		if m.recipe != nil do append(&lines, fmt.tprintf("recipe %d %s", m.agent, m.recipe))
+		if m.again.op != nil {
+			append(&lines, fmt.tprintf("again %d %s %d %d %d %d", m.agent, encode_word(m.again.op), m.again.item,
+			                           m.again.target, m.again.at, m.again.times))
+		}
+		if m.postedUnit != nil do append(&lines, fmt.tprintf("posted %d %d %s", m.agent, m.postedCoins, encode_word(m.postedUnit)))
 		if m.wake != 0 do append(&lines, fmt.tprintf("wake %d %d", m.agent, m.wake))
 		if m.walking.set {
 			j := m.walking
@@ -4765,6 +4781,21 @@ agency_restore_saved_state :: proc(self: ^Agency, lines: []string) {
 			agency_mind_of(self, Entity_ID(ns_long_long_value(words[1]))).recipe = world_intern(self.world, ns_utf8(words[2]))
 			continue
 		}
+		if len(words) == 7 && words[0] == "again" {
+			m    = agency_mind_of(self, Entity_ID(ns_long_long_value(words[1])))
+			text := decode_word(ns_utf8(words[2]))
+			m.again = {world_intern(self.world, text), u32(ns_long_long_value(words[3])), u32(ns_long_long_value(words[4])),
+			           ns_long_long_value(words[5]), ns_int_value(words[6])}
+			free(rawptr(text))
+			continue
+		}
+		if len(words) == 4 && words[0] == "posted" {
+			m    = agency_mind_of(self, Entity_ID(ns_long_long_value(words[1])))
+			text := decode_word(ns_utf8(words[3]))
+			m.postedCoins, m.postedUnit = ns_int_value(words[2]), world_intern(self.world, text)
+			free(rawptr(text))
+			continue
+		}
 		if len(words) == 2 && words[0] == "explore" {
 			agency_mind_of(self, Entity_ID(ns_long_long_value(words[1]))).explore = true
 			continue
@@ -4793,7 +4824,7 @@ agency_restore_saved_state :: proc(self: ^Agency, lines: []string) {
 			a.about   = u32(ns_long_long_value(words[3]))
 			a.verdict = ns_int_value(words[4]) if len(words) >= 5 else 0
 			a.retry   = ns_long_long_value(words[5]) if len(words) == 7 else 0
-			a.held    = u64(ns_long_long_value(words[6])) if len(words) == 7 else 0
+			a.held    = ns_unsigned_value(words[6]) if len(words) == 7 else 0
 			continue
 		}
 		if agency_deals_restore(self, words) do continue
@@ -4824,9 +4855,9 @@ agency_restore_saved_state :: proc(self: ^Agency, lines: []string) {
 		}
 		if len(words) < 9 || words[0] != "mind" do continue
 		m            = agency_mind_of(self, Entity_ID(ns_long_long_value(words[1])))
-		m.decisions  = u64(ns_long_long_value(words[2]))
+		m.decisions  = ns_unsigned_value(words[2])
 		m.waiting    = ns_int_value(words[3]) != 0
-		m.heard      = u64(ns_long_long_value(words[4]))
+		m.heard      = ns_unsigned_value(words[4])
 		m.awaiting   = u32(ns_long_long_value(words[5]))
 		m.awaitSince = ns_long_long_value(words[6])
 		m.awaitUntil = ns_long_long_value(words[7])

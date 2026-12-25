@@ -28,7 +28,14 @@ package lab
  * the asker's keeping till it is given back); the asker owes as much again (`repaid_in_kind`), for a loan by its
  * term, in kind within a fortnight if its reciprocity has it, and for a
  * sale at once, in coins. Each side remembers what is owed (`Owed`):
- * repaid, the creditor trusts the debtor more; unrepaid by the date, less.
+ * repaid, the creditor trusts the debtor more; unrepaid by the date, less,
+ * and it goes and asks for it back (`asked_back`): a demand, haggled over how
+ * much now and what new term; refused, it gives it up, and tells those it is
+ * loyal to (`debt_told`).
+ *
+ * A duty's goal asks only the household the duty is done for, for the use of
+ * a means of it (agency_ask_household): agreed or refused at once, nothing
+ * owed.
  */
 
 import "core:fmt"
@@ -43,8 +50,10 @@ BG_DEAL_WAIT   :: i64(5000)               /* ms it waits for the other's answer 
 BG_HANDOVER    :: i64(3600000)            /* ms: an hour to hand over what was agreed */
 BG_IN_KIND     :: i64(14 * 86400000)      /* a debt in kind is repaid within a fortnight */
 BG_SPARE       :: 5                       /* it repays in kind only with five times as much at home */
+BG_RECALL      :: i64(7 * 86400000)       /* a debt past its date is asked for back within a week, then given up */
+BG_WARNING     :: i64(2 * 86400000)       /* and those told of it, within two days */
 BG_REPAID      :: 3                       /* trust gained in one who repays */
-BG_COIN_TENTHS :: 25                      /* what a coin is worth, in tenths of a point: a portion of grain is four */
+BG_COIN_TENTHS :: 25                      /* what a coin is worth to one who knows no price of food, in tenths of a point */
 BG_ASK_FRESH   :: i64(60000)              /* ms: one seen no longer ago than this is gone to where it is */
 BG_ASK_WAIT    :: i64(600000)             /* ms: waiting at someone's house for them to come home, it looks again so often */
 BG_ASK_WAITS   :: i64(3600000)            /* ms: and waits an hour at most, then counts them asked */
@@ -56,6 +65,8 @@ Deal_Kind :: enum u8 {
 	In_Kind,
 	Loan,
 	For_Coins,
+	Repay,                   /* a debt asked for back: so many now, the rest by a new term */
+	Use,                     /* the use of it, for a duty done for the one asked too */
 }
 
 /* A deal over a thing (content/deals/'s #Deal). */
@@ -63,8 +74,9 @@ Deal :: struct {
 	kind:  Deal_Kind,
 	same:  bool,             /* a loan of the very thing */
 	extra: i32,              /* a loan's interest, in things like it */
-	term:  i64,              /* a loan's term, ms */
+	term:  i64,              /* a loan's term, or a use's, ms */
 	sum:   i32,              /* a sale's coins, in all */
+	now:   i32,              /* a repayment's: how many at once */
 }
 
 Talk_State :: enum u8 {
@@ -87,6 +99,7 @@ Talk :: struct {
 	rounds:  i32,            /* the deals this side has proposed */
 	want:    i32,            /* the asker's: which of its goal's wants */
 	last:    Deal,           /* the last deal proposed, by either */
+	demand:  bool,           /* over a debt past its date: the asker is owed it */
 	since:   i64,            /* ms */
 }
 
@@ -94,6 +107,13 @@ Owed_Kind :: enum u8 {
 	Hand_Over,               /* the agent hands it to `other`, as agreed */
 	Debt,                    /* the agent owes it `other` */
 	Credit,                  /* `other` owes it the agent */
+}
+
+/* How a debt stands (NEGOTIATION.md decision 16). */
+Owed_Stage :: enum u8 {
+	Running,
+	Late,                    /* past its date: the lender asks for it back */
+	Refused,                 /* refused, or never had back: the lender tells those close to it */
 }
 
 /* What is owed, by the agent or to it (NEGOTIATION.md decision 8). */
@@ -105,6 +125,8 @@ Owed :: struct {
 	explicit: bool,          /* a loan or a sale, not in kind */
 	due:      i64,           /* ms */
 	since:    i64,           /* ms */
+	stage:    Owed_Stage,
+	back:     i64,           /* handing over what is lent: ms it is lent till; 0, given */
 }
 
 /* One side's view of a negotiation: what it values the thing at, and its
@@ -125,7 +147,11 @@ Deal_Side :: struct {
 	shrewd:      i32,
 	patience:    i32,
 	coins:       i64,        /* asking: the coins it holds */
+	coin:        i32,        /* what a coin is worth to it, in tenths of a point */
 	consumed:    bool,       /* used up: lent only by quantity */
+	demand:      bool,       /* over a debt: `giving`, the debtor's side */
+	explicit:    bool,       /* a debt agreed (a loan, a sale), not in kind */
+	have:        i32,        /* the debtor's: how many it has to give now */
 }
 
 
@@ -185,6 +211,8 @@ deal_text :: proc(d: Deal) -> string {
 	case .In_Kind:   return "#InKind"
 	case .Loan:      return fmt.tprintf("#Loan & {{ back: \"%s\", extra: %d, term: %dms }}", "same" if d.same else "like", d.extra, d.term)
 	case .For_Coins: return fmt.tprintf("#ForCoins & {{ sum: %d }}", d.sum)
+	case .Repay:     return fmt.tprintf("#Repay & {{ now: %d, term: %dms }}", d.now, d.term)
+	case .Use:       return fmt.tprintf("#Use & {{ term: %dms }}", d.term)
 	case .None:
 	}
 	return "#Deal"
@@ -199,6 +227,8 @@ deal_name :: proc(d: Deal) -> string {
 		return fmt.tprintf("a loan%s%s, back in %dd", " of the very thing" if d.same else "",
 		                   fmt.tprintf(", %d more", d.extra) if d.extra > 0 else "", d.term / 86400000)
 	case .For_Coins: return fmt.tprintf("for %d coins", d.sum)
+	case .Repay:     return fmt.tprintf("%d back now, the rest in %dd", d.now, d.term / 86400000)
+	case .Use:       return "the use of it"
 	case .None:
 	}
 	return "no deal"
@@ -213,6 +243,8 @@ deal_of :: proc(tc: ^tri.Content, node: ^tri.Node) -> Deal {
 		return {kind = .Loan, same = dtext(tc, node, "back", back[:]) && dstr(back[:]) == "same",
 		        extra = i32(dint(tc, node, "extra", 0)), term = dint(tc, node, "term", BG_LOAN_TERM)}
 	}
+	if is_type(tc, node, "#Repay") do return {kind = .Repay, now = i32(dint(tc, node, "now", 0)), term = dint(tc, node, "term", 0)}
+	if is_type(tc, node, "#Use") do return {kind = .Use, term = dint(tc, node, "term", 0)}
 	if is_type(tc, node, "#ForCoins") do return {kind = .For_Coins, sum = i32(dint(tc, node, "sum", 0))}
 	return {}
 }
@@ -224,6 +256,7 @@ deal_of :: proc(tc: ^tri.Content, node: ^tri.Node) -> Deal {
 deal_value :: proc(s: ^Deal_Side, d: Deal) -> (i32, bool) {
 	tf := s.trust + BG_TRUST_LIMIT      /* 0 to twice the limit: how far it trusts the other */
 	if d.kind == .Loan && d.same && s.consumed do return 0, false
+	if s.demand do return debt_value(s, d)
 	if s.giving {
 		cost := s.full * s.units * s.pct / 100
 		back: i32
@@ -234,8 +267,8 @@ deal_value :: proc(s: ^Deal_Side, d: Deal) -> (i32, bool) {
 		case .Loan:      back = s.base * (s.units + d.extra) * tf / (2 * BG_TRUST_LIMIT) - s.kindness * d.extra / 2
 		case .For_Coins:
 			if s.coins < i64(d.sum) do return 0, false
-			back = d.sum * BG_COIN_TENTHS / 10
-		case .None:      return 0, false
+			back = d.sum * s.coin / 10
+		case .Repay, .Use, .None: return 0, false      /* a use isn't haggled over (agency_use_asked) */
 		}
 		return back - cost, true
 	}
@@ -250,11 +283,35 @@ deal_value :: proc(s: ^Deal_Side, d: Deal) -> (i32, bool) {
 		if d.term < BG_LOAN_TERM do cost += 1 + s.base / 5
 	case .For_Coins:
 		if s.coins < i64(d.sum) do return 0, false
-		cost = d.sum * BG_COIN_TENTHS / 10
-	case .None:
+		cost = d.sum * s.coin / 10
+	case .Repay, .Use, .None:
 		return 0, false
 	}
 	return gain - cost, true
+}
+
+
+/* What a repayment is worth to this side of a debt (NEGOTIATION.md decision
+ * 16). To the lender: what comes back now, and the rest as far as it trusts
+ * the debtor's word, less the longer it waits (four fifths for a day, half
+ * for a week); less what giving it up is worth to it, half of the rest of a
+ * debt agreed, a quarter of one in kind. To the debtor: its good name (what
+ * is owed, by its honesty, or its reciprocity in kind, and half its pride)
+ * less what is given now, and what it means to give later. False if it has
+ * not so many to give now. */
+@(private = "file")
+debt_value :: proc(s: ^Deal_Side, d: Deal) -> (i32, bool) {
+	if d.kind != .Repay do return 0, false
+	now  := clamp(d.now, 0, s.units)
+	rest := s.base * (s.units - now)
+	if s.giving {
+		if now > s.have do return 0, false
+		word := s.honesty if s.explicit else s.reciprocity
+		return (s.base * s.units - rest) * word / 100 + s.pride / 2 - s.full * now * s.pct / 100, true
+	}
+	kept  := (s.trust + BG_TRUST_LIMIT) * (80 if d.term <= BG_LOAN_SHORT else 50) / (2 * BG_TRUST_LIMIT)
+	given := i32(50 if s.explicit else 25)
+	return s.full * now + rest * (kept - given) / 100, true
 }
 
 
@@ -264,12 +321,21 @@ deal_value :: proc(s: ^Deal_Side, d: Deal) -> (i32, bool) {
 @(private = "file")
 deal_candidates :: proc(s: ^Deal_Side) -> [dynamic]Deal {
 	out := make([dynamic]Deal, context.temp_allocator)
+	if s.demand {
+		/* all of it now; or half, or none, and the rest in a day or a week */
+		append(&out, Deal{kind = .Repay, now = s.units, term = BG_LOAN_SHORT})
+		for term in ([2]i64{BG_LOAN_SHORT, BG_LOAN_TERM}) {
+			if s.units > 1 do append(&out, Deal{kind = .Repay, now = s.units / 2, term = term})
+			append(&out, Deal{kind = .Repay, term = term})
+		}
+		return out
+	}
 	append(&out, Deal{kind = .Gift}, Deal{kind = .In_Kind})
 	for term in ([2]i64{BG_LOAN_SHORT, BG_LOAN_TERM}) {
 		for extra: i32 = 0; extra <= 3; extra += 1 do append(&out, Deal{kind = .Loan, extra = extra, term = term})
 		if !s.consumed do append(&out, Deal{kind = .Loan, same = true, term = term})
 	}
-	price := s.price if s.price > 0 else max(1, s.base * 10 / BG_COIN_TENTHS)
+	price := s.price if s.price > 0 else max(1, s.base * 10 / s.coin)
 	for pct in ([7]i32{50, 75, 100, 125, 150, 200, 300}) {
 		append(&out, Deal{kind = .For_Coins, sum = max(1, price * s.units * pct / 100)})
 	}
@@ -346,6 +412,7 @@ deal_side :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, giving
 	s.consumed = is_type(tc, what, "#Food") || is_type(tc, what, "#Stack")
 	s.pct      = 100
 	s.coins    = -1
+	s.coin     = agency_coin_worth(self, m, store)
 	if agent != nil {
 		s.pride, s.reciprocity, s.honesty = i32(agent.pride), i32(agent.reciprocity), i32(agent.honesty)
 		s.shrewd, s.patience = i32(agent.shrewdness), i32(agent.patience)
@@ -368,6 +435,21 @@ deal_side :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, giving
 }
 
 
+/* One side's view of a debt asked for back: the lender's, or the debtor's
+ * (`giving`), who has so many like it in hand and in what is its own. */
+@(private = "file")
+debt_side :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, giving: bool, what: ^tri.Node, units: i32, other: u32,
+                  explicit: bool) -> Deal_Side {
+	s := deal_side(self, m, store, giving, what, 0, units, other, 0)
+	s.demand, s.explicit = true, explicit
+	if !giving do return s
+	held := agency_held_like(self, what, store)
+	kept := agency_kept_like(self, what, store)
+	for thing in ([2]u32{held, kept}) do if thing != 0 do s.have += max(i32(agency_units_of(self, thing, store)), 1)
+	return s
+}
+
+
 /* The coins the agent believes someone (itself, or another it sees) holds. */
 @(private = "file")
 agency_coins_held_by :: proc(self: ^Agency, who: u32, store: ^Knowledge_Store) -> i64 {
@@ -385,6 +467,44 @@ agency_coins_held_by :: proc(self: ^Agency, who: u32, store: ^Knowledge_Store) -
 		if d != nil && tri.match(tc, coin, d, &result) == .Entailed do total += agency_units_of(self, r.id, store)
 	}
 	return total
+}
+
+
+/* What a coin is worth to the agent, in tenths of a point (NEGOTIATION.md
+ * decision 14): what it buys, a portion of food's value to it at ease over
+ * the last price it knows for one (read on a board, else its own posted),
+ * by the coins it believes are its own (in hand, at its belt, in what is
+ * its household's) against plenty, on content/money/coins.tri's curve:
+ * short of coins, each is worth more. Knowing no price, BG_COIN_TENTHS. */
+agency_coin_worth :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store) -> i32 {
+	tc    := world_tri(self.world)
+	unit:  cstring = nil
+	coins: i32
+	read:  i64
+	for p in store.prices {
+		if p.coins <= 0 || !is_type(tc, tri.pattern(tc, p.unit), "#Food") do continue
+		if unit == nil || p.time > read || (p.time == read && p.coins < coins) do unit, coins, read = p.unit, p.coins, p.time
+	}
+	if unit == nil && m.postedUnit != nil && m.postedCoins > 0 && is_type(tc, tri.pattern(tc, m.postedUnit), "#Food") {
+		unit, coins = m.postedUnit, m.postedCoins
+	}
+	if unit == nil do return BG_COIN_TENTHS
+	tenths := agency_worth_desc(self, tri.pattern(tc, unit), store, false) * 10 / coins
+
+	/* scarce or plenty: not knowing how many it has isn't having none */
+	valued := tri.pattern(tc, "coin_worth")
+	plenty := dint(tc, valued, "enough", 0)
+	arena  := tri.arena_new()
+	defer tri.arena_free(arena)
+	coin   := tri.value(tc, "#Stack & { unit: \"coin\" }", arena, nil, 0)
+	kept   := agency_at_home(self, coin, nil, store)
+	_, had := agency_purse(self, store)
+	pct: i32 = 100
+	if plenty > 0 && (kept >= 0 || had > 0) {
+		has := had + max(kept, 0) / agency_unit_mass(self, "coin")
+		curve_at(tc, tri.at(tc, valued, "worth"), has * 100 / plenty, &pct)
+	}
+	return max(1, tenths * pct / 100)
 }
 
 
@@ -411,9 +531,11 @@ deal_spare_pct :: proc(self: ^Agency, description: ^tri.Node, stock: i64) -> i32
 /* --- what to ask for, and whom --------------------------------------------------------- */
 
 /* What the goal's methods want in hand, in rank order: each slot whose
- * pattern holds it in the agent's hand, its place loosened to anywhere. */
+ * pattern holds it in the agent's hand, its place loosened to anywhere.
+ * With `ends`, first what the goal's end itself has in hand (an axe); with
+ * `kept`, not what a way parts with (a pack to put back), coins aside. */
 @(private = "file")
-agency_wants :: proc(self: ^Agency, m: ^Motivation, goal: cstring) -> [dynamic]string {
+agency_wants :: proc(self: ^Agency, m: ^Motivation, goal: cstring, ends := false, kept := false) -> [dynamic]string {
 	methods: [32]cstring
 	slot:    [64]u8
 	printed: [4096]u8
@@ -424,8 +546,8 @@ agency_wants :: proc(self: ^Agency, m: ^Motivation, goal: cstring) -> [dynamic]s
 	arena := tri.arena_new()
 	defer tri.arena_free(arena)
 	n := agency_methods_for_mind(self, goal, m, raw_data(methods[:]), len(methods))
-	for i: uint = 0; i < n; i += 1 {
-		pre   := tri.at(tc, tri.pattern(tc, methods[i]), "pre")
+	for i := -1 if ends else 0; i < int(n); i += 1 {
+		pre   := tri.at(tc, tri.pattern(tc, methods[i]), "pre") if i >= 0 else tri.at(tc, tri.pattern(tc, goal), "done")
 		match := tri.at(tc, pre, "match")
 		for list := tri.at(tc, pre, "find"); list != nil; list = tri.at(tc, list, "rest") {
 			if !dtext(tc, tri.at(tc, list, "first"), nil, slot[:]) do break
@@ -434,6 +556,10 @@ agency_wants :: proc(self: ^Agency, m: ^Motivation, goal: cstring) -> [dynamic]s
 			if place == nil || held == 0 || tri.subtype(tc, tri.node_type(place), held) == 0 do continue
 			loose := tri.generalize(tc, p, "place", 64, arena)
 			if loose == nil do continue
+			if kept && i >= 0 && agency_parts_with(self, tri.at(tc, tri.pattern(tc, methods[i]), "steps"), cstring(raw_data(slot[:]))) &&
+			   !is_type(tc, loose, "#Stack") {
+				continue
+			}
 			tri.print(tc, loose, raw_data(printed[:]), size_of(printed))
 			want := deal_sayable(dstr(printed[:]))
 			seen := false
@@ -442,6 +568,30 @@ agency_wants :: proc(self: ^Agency, m: ^Motivation, goal: cstring) -> [dynamic]s
 		}
 	}
 	return wants
+}
+
+
+/* Whether one of the steps puts what is bound to the slot out of the agent's
+ * hands: the object of an operation whose moves take it anywhere but there. */
+@(private = "file")
+agency_parts_with :: proc(self: ^Agency, steps: ^tri.Node, slot: cstring) -> bool {
+	object, op: [64]u8
+	tc := world_tri(self.world)
+	for list := steps; list != nil; list = tri.at(tc, list, "rest") {
+		step := tri.at(tc, list, "first")
+		if step == nil do break
+		if !dtext(tc, step, "object", object[:]) || string(cstring(raw_data(object[:]))) != string(slot) do continue
+		if !dtext(tc, step, "op", op[:]) do continue
+		operation := tri.pattern(tc, cstring(raw_data(op[:])))
+		item      := tri.at(tc, operation, "roles.item.id")
+		for moves := tri.at(tc, operation, "moves"); moves != nil && item != nil; moves = tri.at(tc, moves, "rest") {
+			move := tri.at(tc, moves, "first")
+			if move == nil do break
+			/* the item itself, as the operation ties the two with a tag */
+			if tri.at(tc, move, "moved") == item && !is_type(tc, tri.at(tc, move, "into"), "#Held") do return true
+		}
+	}
+	return false
 }
 
 
@@ -681,14 +831,19 @@ agency_ask :: proc(self: ^Agency, m: ^Motivation, top: ^Intention, store: ^Knowl
 		t.state = .Ended
 		agency_note(self, m, fmt.tprintf("R%d never handed it over", t.with))
 	}
-	/* only for a need (NEGOTIATION.md decision 2): the goal's, or one it
-	 * serves; a duty asks nothing of others yet */
+	/* for a need (NEGOTIATION.md decision 2): the goal's, or one it serves;
+	 * a duty asks only the household it is done for (decision 15) */
 	pressing := false
+	duty: i32 = 0
 	for k := m.nintentions - 1; k >= 0 && !pressing; k -= 1 {
 		pressing = dtext(tc, tri.pattern(tc, m.intentions[k].goal), "pressed.need", need[:])
-		if m.intentions[k].commitment != 0 do break      /* a duty, between it and any need below */
+		duty = m.intentions[k].commitment
+		if duty != 0 do break      /* a duty, between it and any need below */
 	}
-	if !pressing do return false, false
+	if !pressing {
+		if duty <= 0 || duty > m.ncommitments do return false, false
+		return agency_ask_household(self, m, top, &m.commitments[duty - 1], store, me)
+	}
 	agent := (^Agent)(world_record(self.world, world_kind_named(self.world, "Agent"), m.agent))
 	worth := agency_doing_worth(self, m, store)
 	cost  := BG_ASK_COST + (i32(agent.pride) if agent != nil else 0) / 2
@@ -786,6 +941,203 @@ agency_ask :: proc(self: ^Agency, m: ^Motivation, top: ^Intention, store: ^Knowl
 }
 
 
+/* Whether what a pattern describes is used up, so given by quantity, never
+ * lent: food, and stacks (coins, fuel). */
+@(private = "file")
+agency_used_up :: proc(self: ^Agency, what: cstring) -> bool {
+	tc    := world_tri(self.world)
+	arena := tri.arena_new()
+	defer tri.arena_free(arena)
+	like := tri.value(tc, what, arena, nil, 0)
+	return is_type(tc, like, "#Food") || is_type(tc, like, "#Stack")
+}
+
+
+/* Whether a duty is done for the agent's household: one of its routines'
+ * (content/agency.tri's `dutyTo`), not what it owes another (a promise, a
+ * debt, a deal, its employer's task) nor an instinct. */
+@(private = "file")
+agency_household_duty :: proc(c: ^Commitment) -> bool {
+	switch string(c.source) {
+	case "home", "work", "market": return true
+	}
+	return false
+}
+
+
+/* Whether the agent believes someone lives where it does: its household. */
+@(private = "file")
+agency_of_household :: proc(self: ^Agency, store: ^Knowledge_Store, who: u32) -> bool {
+	house := agency_house_of(self, store, who)
+	return house != nil && agency_lives_at(store, knowledge_store_self_referent(store), house)
+}
+
+
+/* A duty no way of the agent's own serves (NEGOTIATION.md decision 15): it
+ * asks those the duty is done for, its household, for the use of a means of
+ * it: what the goal, or a way of it, wants in hand and doesn't use up (an
+ * axe), or coins to buy with. First who it believes holds one; else, one
+ * it believes nowhere, whoever it has just seen; the nearest. Nobody twice
+ * for the same thing within BG_NEED_RETRY. */
+@(private = "file")
+agency_ask_household :: proc(self: ^Agency, m: ^Motivation, top: ^Intention, duty: ^Commitment, store: ^Knowledge_Store,
+                             me: ^Referent) -> (bool, bool) {
+	result: tri.Match_Result
+	title:  [64]u8
+
+	tc  := world_tri(self.world)
+	now := world_time(self.world).ms
+	if !agency_household_duty(duty) || duty.until <= now || tri.type_named(tc, "#Use") == 0 do return false, false
+
+	arena := tri.arena_new()
+	defer tri.arena_free(arena)
+	coin   := tri.value(tc, "#Stack & { unit: \"coin\" }", arena, nil, 0)
+	best:  ^Referent = nil
+	bestHas := false
+	bestAt:  i32
+	bestWant := 0
+	bestKind: cstring
+	/* the end of the duty itself is what it is to bring about, not a means */
+	wants := agency_wants(self, m, top.goal, ends = top.goal != duty.goal, kept = true)
+	for want, w in wants {
+		like := tri.value(tc, ns_utf8(want), arena, nil, 0)
+		if like == nil do continue
+		if (is_type(tc, like, "#Food") || is_type(tc, like, "#Stack")) && tri.match(tc, coin, like, &result) != .Entailed do continue
+		if agency_held_like(self, like, store) != 0 do continue      /* it isn't for want of one that it is stuck */
+		somewhere := false
+		for i: uint = 0; i < knowledge_store_count(store) && !somewhere; i += 1 {
+			r := knowledge_store_referent_at(store, i)
+			somewhere = r.present && agency_referent_is_of(self, r, like)
+		}
+		for i: uint = 0; i < knowledge_store_count(store); i += 1 {
+			r := knowledge_store_referent_at(store, i)
+			if !r.present || r.id == me.id || r.form != .On_Tile || !agency_is_a(self, r, "#Agent") || agency_is_a(self, r, "#Animal") do continue
+			has := agency_believes_has(self, store, r.id, 0, like)
+			if !has && (somewhere || now - r.seen > BG_ASK_FRESH) do continue
+			if !agency_of_household(self, store, r.id) do continue
+			before := false
+			for t in m.talks[:m.ntalks] {
+				if t.asking && t.with == r.id && now - t.since < BG_NEED_RETRY && string(t.what) == want do before = true
+			}
+			if before do continue
+			at := max(abs(r.x - me.x), abs(r.y - me.y)) + (0 if r.level == me.level else 1000)
+			if best == nil || (has && !bestHas) || (has == bestHas && at < bestAt) {
+				best, bestHas, bestAt, bestWant = r, has, at, w
+				bestKind = tri.type_name(tc, tri.node_type(like))
+			}
+		}
+		if best != nil do break      /* what the first way wants, before the next's */
+	}
+	if best == nil do return false, false
+
+	goal_title(tc, top.goal, title[:])
+	why := fmt.tprintf("asking R%d for %s", best.id, dstr(title[:]))
+	if !in_reach(me, best) {
+		agency_walk(self, m, why, me, best, store, 1)
+		return true, true
+	}
+	want := wants[bestWant]
+	agency_note(self, m, fmt.tprintf("its household's duty: asking R%d for the use of a thing: %s", best.id, bestKind))
+	talk := Talk{with = best.id, asking = true, state = .Open, goal = top.goal, what = world_intern(self.world, ns_utf8(want)),
+	             units = 1, want = i32(bestWant), rounds = 1, last = Deal{kind = .Use, term = duty.until - now}, since = now}
+	content := fmt.tprintf("#Ask & {{ what: %s, howMany: 1, deal: #Use & {{ towards: \"%s\", term: %dms }} }}", want, duty.goal,
+	                       duty.until - now)
+	if !agency_act(self, m, why, store, "say", best.id, 0, 0, ns_utf8(content)) {
+		talk.state = .Ended      /* its voice busy: tried, not again at once */
+		agency_add_talk(m, talk)
+		return false, false
+	}
+	agency_add_talk(m, talk)
+	m.awaiting   = best.id
+	m.awaitSince = now
+	m.awaitUntil = now + BG_DEAL_WAIT
+	return true, true
+}
+
+
+/* Whether what the agent is doing is done with a thing: bound to a slot of
+ * a goal it has taken up, or like what the goal or a way of it, or a goal a
+ * way has it achieve first, wants in hand (an axe, to fell with). */
+@(private = "file")
+agency_uses :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, thing: u32) -> bool {
+	methods: [32]cstring
+	subgoal: [64]u8
+	result:  tri.Match_Result
+
+	tc    := world_tri(self.world)
+	arena := tri.arena_new()
+	defer tri.arena_free(arena)
+	about := tri.value(tc, ns_utf8(knowledge_store_describe_referent(store, thing)), arena, nil, 0)
+	wanted := proc(self: ^Agency, wants: []string, about: ^tri.Node, arena: ^tri.Arena, result: ^tri.Match_Result) -> bool {
+		tc := world_tri(self.world)
+		for want in wants {
+			like := tri.value(tc, ns_utf8(want), arena, nil, 0)
+			if like != nil && about != nil && tri.match(tc, like, about, result) == .Entailed do return true
+		}
+		return false
+	}
+	for &it in m.intentions[:m.nintentions] {
+		for p in it.params[:it.nparams] do if p.referent == thing do return true
+		if wanted(self, agency_wants(self, m, it.goal, ends = true)[:], about, arena, &result) do return true
+		n := agency_methods_for_mind(self, it.goal, m, raw_data(methods[:]), len(methods))
+		if it.following < 0 || uint(it.following) >= n do continue
+		for steps := tri.at(tc, tri.pattern(tc, methods[it.following]), "steps"); steps != nil; steps = tri.at(tc, steps, "rest") {
+			step := tri.at(tc, steps, "first")
+			if step == nil do break
+			if !dtext(tc, step, "subgoal", subgoal[:]) do continue
+			if wanted(self, agency_wants(self, m, world_intern(self.world, cstring(raw_data(subgoal[:]))), ends = true)[:], about, arena, &result) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+
+/* Asked for the use of a thing for a duty (NEGOTIATION.md decision 15), by
+ * one of its household: weighed by what the duty is worth to it, against
+ * what it is itself doing with the thing; agreed or refused, no haggling. */
+@(private = "file")
+agency_use_asked :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, asker: u32, said: ^tri.Node, what: string, thing: u32) {
+	towards: [64]u8
+
+	tc   := world_tri(self.world)
+	deal := deal_of(tc, tri.at(tc, said, "deal"))
+	refused := ""
+	if !agency_of_household(self, store, asker) {
+		refused = "no duty of its household's"
+	} else {
+		parts := make([dynamic]string, context.temp_allocator)
+		worth := i32(BG_DUTY)
+		if dtext(tc, tri.at(tc, said, "deal"), "towards", towards[:]) && towards[0] != 0 {
+			worth += agency_worth_of_goal(self, world_intern(self.world, cstring(raw_data(towards[:]))), nil, 0, store, &parts)
+		}
+		/* its own use of it: what it is doing, if that is with the thing */
+		cost := agency_doing_worth(self, m, store) if agency_uses(self, m, store, thing) else 0
+		if worth <= cost {
+			refused = fmt.tprintf("the duty is worth %+d to it, its own use of it %+d", worth, cost)
+		} else {
+			agency_note(self, m, fmt.tprintf("asked by R%d for the use of R%d: the duty is worth %+d to it, against %+d: agreed", asker, thing,
+			                                 worth, cost))
+		}
+	}
+	if refused != "" {
+		agency_note(self, m, fmt.tprintf("asked by R%d for the use of R%d: %s: refused", asker, thing, refused))
+		agency_act(self, m, "answering", store, "say", asker, 0, 0, ns_utf8(fmt.tprintf("#Refuse & {{ what: %s }}", what)))
+		return
+	}
+	/* the very thing; of what is used up, all of it (coins: the household's) */
+	units := i32(1)
+	if agency_used_up(self, ns_utf8(what)) do units = max(i32(agency_units_of(self, thing, store)), 1)
+	t := Talk{with = asker, state = .Agreed, what = world_intern(self.world, ns_utf8(what)), units = units, last = deal,
+	          since = world_time(self.world).ms}
+	content := fmt.tprintf("#Agree & {{ what: %s, howMany: %d, deal: %s }}", what, min(units, 100), deal_text(deal))
+	if !agency_act(self, m, "answering", store, "say", asker, 0, 0, ns_utf8(content)) do return
+	agency_add_talk(m, t)
+	agency_agreed(self, m, store, &t)
+}
+
+
 /* An answer to an ask or an offer of the agent's (true if it was one): on
  * an offer, it agrees, offers again, or walks away. */
 agency_deal_answer :: proc(self: ^Agency, m: ^Motivation, content: cstring, from: u32, store: ^Knowledge_Store) -> bool {
@@ -810,11 +1162,13 @@ agency_deal_answer :: proc(self: ^Agency, m: ^Motivation, content: cstring, from
 		offer := deal_of(tc, tri.at(tc, said, "deal"))
 		what  := tri.value(tc, t.what, arena, nil, 0)
 		s     := deal_side(self, m, store, false, what, 0, t.units, from, 0)
+		if t.demand do s = debt_side(self, m, store, false, what, t.units, from, agency_debt_explicit(m, .Credit, from))
 		agency_haggle(self, m, store, t, &s, offer)
 		return true
 	case is_type(tc, said, "#Refuse"), is_type(tc, said, "#WontSay"), is_type(tc, said, "#DontKnow"), is_type(tc, said, "#Ask"):
 		/* refused; or, asked for something itself, no answer to its own */
 		t.state = .Ended
+		if t.demand && is_type(tc, said, "#Refuse") do agency_debt_refused(self, m, store, from)
 		return true
 	}
 	return false
@@ -844,6 +1198,7 @@ agency_haggle :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, t:
 		agency_note(self, m, fmt.tprintf("R%d offers %s: no deal is worth it", t.with, deal_name(offer)))
 		agency_act(self, m, why, store, "say", t.with, 0, 0, ns_utf8(fmt.tprintf("#Refuse & {{ what: %s }}", what)))
 		t.state = .Ended
+		if t.demand do agency_debt_refused(self, m, store, t.with)
 		return
 	}
 	if can && v >= target && v >= 0 {
@@ -863,12 +1218,14 @@ agency_haggle :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, t:
 		                                 deal_name(offer), v, target))
 		agency_act(self, m, why, store, "say", t.with, 0, 0, ns_utf8(fmt.tprintf("#Refuse & {{ what: %s }}", what)))
 		t.state = .Ended
+		if t.demand do agency_debt_refused(self, m, store, t.with)
 		return
 	}
 	counter, found := deal_propose(s, cands[:], t.rounds)
 	if !found {
 		agency_act(self, m, why, store, "say", t.with, 0, 0, ns_utf8(fmt.tprintf("#Refuse & {{ what: %s }}", what)))
 		t.state = .Ended
+		if t.demand do agency_debt_refused(self, m, store, t.with)
 		return
 	}
 	cv, _ := deal_value(s, counter)
@@ -896,11 +1253,15 @@ agency_haggle :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, t:
 agency_agreed :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, t: ^Talk) {
 	now   := world_time(self.world).ms
 	d     := t.last
+	if d.kind == .Repay {
+		agency_debt_renewed(self, m, store, t)
+		return
+	}
 	agent := (^Agent)(world_record(self.world, world_kind_named(self.world, "Agent"), m.agent))
 	owed  := Owed{other = t.with, what = t.what, units = t.units + (d.extra if d.kind == .Loan else 0), since = now,
 	              explicit = d.kind == .Loan || d.kind == .For_Coins}
 	switch d.kind {
-	case .Gift, .None:
+	case .Gift, .Repay, .Use, .None:
 	case .In_Kind:   owed.due = now + BG_IN_KIND
 	case .Loan:      owed.due = now + d.term
 	case .For_Coins:
@@ -909,14 +1270,19 @@ agency_agreed :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, t:
 		owed.units = d.sum
 	}
 	if !t.asking {
-		agency_add_owed(m, Owed{kind = .Hand_Over, other = t.with, what = t.what, units = t.units, since = now, due = now + BG_HANDOVER})
-		agency_commit_to(self, m, "lent_out" if d.kind == .Loan && d.same else "handed_over", now, now + BG_HANDOVER, t.with)
-		if d.kind != .Gift && d.kind != .None {
+		/* lent, the very thing, till the term is over; what is used up is
+		 * given, by quantity (decision 10) */
+		lent := (d.kind == .Loan && d.same) || (d.kind == .Use && !agency_used_up(self, t.what))
+		agency_add_owed(m, Owed{kind = .Hand_Over, other = t.with, what = t.what, units = t.units, since = now, due = now + BG_HANDOVER,
+		                        back = now + max(d.term, 1) if lent else 0})
+		agency_commit_to(self, m, "lent_out" if lent else "handed_over", now, now + BG_HANDOVER, t.with)
+		if d.kind != .Gift && d.kind != .Use && d.kind != .None {
 			owed.kind = .Credit
 			agency_add_owed(m, owed)
 		}
 		return
 	}
+	if d.kind == .Use do return      /* for a duty done for both: nothing owed */
 	if d.kind == .Gift {
 		/* gratitude, as its reciprocity has it */
 		knowledge_store_adjust_trust_in(store, t.with, (i32(agent.reciprocity) if agent != nil else 0) / 10)
@@ -933,7 +1299,7 @@ agency_agreed :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, t:
 		if agent != nil && agent.honesty >= 30 do agency_commit_to(self, m, "repaid_in_kind", owed.due - d.term / BG_LOAN_DUE, owed.due, t.with)
 	case .For_Coins:
 		agency_commit_to(self, m, "repaid_in_kind", now, owed.due, t.with)
-	case .Gift, .None:
+	case .Gift, .Repay, .Use, .None:
 	}
 }
 
@@ -945,6 +1311,168 @@ agency_commit_to :: proc(self: ^Agency, m: ^Motivation, goal: cstring, from: i64
 	c.params[0].slot     = world_intern(self.world, "to")
 	c.params[0].referent = to
 	c.nparams            = 1
+}
+
+
+/* --- a debt past its date --------------------------------------------------------------- */
+
+/* The first debt of the kind with `other`, or nil. */
+@(private = "file")
+agency_debt_with :: proc(m: ^Motivation, kind: Owed_Kind, other: u32) -> ^Owed {
+	for &o in m.owed[:m.nowed] do if o.kind == kind && o.other == other do return &o
+	return nil
+}
+
+@(private = "file")
+agency_debt_explicit :: proc(m: ^Motivation, kind: Owed_Kind, other: u32) -> bool {
+	o := agency_debt_with(m, kind, other)
+	return o != nil && o.explicit
+}
+
+
+/* The commitments to do something about `to` are over: asked for back, or
+ * told. */
+@(private = "file")
+agency_settle_to :: proc(m: ^Motivation, goal: string, to: u32) {
+	for &c in m.commitments[:m.ncommitments] do if string(c.goal) == goal && c.nparams > 0 && c.params[0].referent == to do c.settled = true
+}
+
+
+/* A debt asked for back, and agreed on (NEGOTIATION.md decision 16): so many
+ * now, within the hour, the rest by its new term: two debts for the one, the
+ * sooner first, on both sides; and the debtor takes up repaying them. */
+@(private = "file")
+agency_debt_renewed :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, t: ^Talk) {
+	now  := world_time(self.world).ms
+	kind := Owed_Kind.Credit if t.asking else Owed_Kind.Debt
+	o    := agency_debt_with(m, kind, t.with)
+	if t.asking do agency_settle_to(m, "asked_back", t.with)
+	t.state = .Ended      /* nothing is to be handed the asker for it to wait on */
+	if o == nil do return
+	all  := o^
+	part := clamp(t.last.now, 0, all.units)
+	all.stage, all.since, all.explicit = .Running, now, true
+	soon, later := all, all
+	soon.units,  soon.due  = part, now + BG_HANDOVER
+	later.units, later.due = all.units - part, now + max(t.last.term, 1)
+	o^ = soon if part > 0 else later
+	if part > 0 && later.units > 0 do agency_add_owed(m, later)
+	if t.asking do return
+	if part > 0 do agency_commit_to(self, m, "repaid_in_kind", now, soon.due, t.with)
+	if later.units > 0 do agency_commit_to(self, m, "repaid_in_kind", later.due - max(t.last.term, 1) / BG_LOAN_DUE, later.due, t.with)
+}
+
+
+/* Refused, by either: the lender gives the debt up, and will tell those it
+ * is loyal to, its kin first among them, for two days, as it finds them; the
+ * debtor owes it no more, as it has it. */
+@(private = "file")
+agency_debt_refused :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, other: u32) {
+	now := world_time(self.world).ms
+	for k: i32 = 0; k < m.nowed; k += 1 {
+		o := &m.owed[k]
+		if o.other != other || o.stage != .Late do continue
+		if o.kind == .Debt {
+			agency_note(self, m, fmt.tprintf("it won't repay R%d", other))
+			agency_drop_owed(m, k)
+			return
+		}
+		if o.kind != .Credit do continue
+		agency_note(self, m, fmt.tprintf("R%d won't repay it: it gives it up, and will tell of it", other))
+		o.stage, o.due = .Refused, now + BG_WARNING
+		agency_settle_to(m, "asked_back", other)
+		for i: uint = 0; i < knowledge_store_count(store); i += 1 {
+			r := knowledge_store_referent_at(store, i)
+			if r.id == other || r.id == knowledge_store_self_referent(store) || knowledge_store_loyalty_to(store, r.id) <= 0 ||
+			   !agency_is_a(self, r, "#Agent") {
+				continue
+			}
+			before := m.ncommitments
+			agency_commit_to(self, m, "debt_told", now, now + BG_WARNING, r.id)
+			if m.ncommitments == before do continue
+			c := &m.commitments[m.ncommitments - 1]
+			c.params[1] = {world_intern(self.world, "of"), other}
+			c.nparams   = 2
+		}
+		return
+	}
+}
+
+
+/* Toward someone it means to speak to: "" once it walks or waits; `here` if
+ * they are in reach; else why it can't. */
+@(private = "file")
+agency_find_to_speak :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, me: ^Referent, to: u32, title: string) -> (here: bool, why: string) {
+	r := knowledge_store_referent(store, to)
+	if r == nil do return false, "it knows nobody to speak to"
+	if r.present && in_reach(me, r) do return true, ""
+	home := agency_house_of(self, store, to)
+	if r.present && (home == nil || world_time(self.world).ms - r.seen <= BG_ASK_FRESH) {
+		agency_walk(self, m, title, me, r, store, 1)
+		return false, ""
+	}
+	if home == nil do return false, fmt.tprintf("it doesn't know where R%d is", to)
+	if in_reach(me, home) do return false, fmt.tprintf("R%d isn't at home", to)
+	agency_walk(self, m, title, me, home, store, 1)
+	return false, ""
+}
+
+
+/* The `#AskBack` step (NEGOTIATION.md decision 16): to the one that owes it
+ * a debt past its date (`to`), and asks for it back: a demand, haggled as
+ * any deal is. "" once it acts; else why it can't. */
+agency_ask_back :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, me: ^Referent, title: string, b: [^]Slot_Binding,
+                        n: i32) -> string {
+	now := world_time(self.world).ms
+	to  := dbound(b, n, "to")
+	o   := agency_debt_with(m, .Credit, to)
+	if o == nil || o.stage != .Late {
+		agency_settle_to(m, "asked_back", to)
+		return "nothing is owed it"
+	}
+	for t in m.talks[:m.ntalks] do if t.demand && t.asking && t.with == to && now - t.since < BG_NEED_RETRY do return "it asked not long ago"
+	here, why := agency_find_to_speak(self, m, store, me, to, title)
+	if !here do return why
+	tc    := world_tri(self.world)
+	arena := tri.arena_new()
+	defer tri.arena_free(arena)
+	s     := debt_side(self, m, store, false, tri.value(tc, o.what, arena, nil, 0), o.units, to, o.explicit)
+	cands := deal_candidates(&s)
+	opening, ok := deal_propose(&s, cands[:], 0)
+	if !ok do return "nothing it could have back is worth it"
+	content := fmt.tprintf("#Demand & {{ what: %s, howMany: %d, deal: %s }}", o.what, min(o.units, 100), deal_text(opening))
+	if !agency_act(self, m, title, store, "say", to, 0, 0, ns_utf8(content)) do return "it couldn't ask"
+	agency_note(self, m, fmt.tprintf("asking R%d for it back: %s", to, deal_name(opening)))
+	agency_add_talk(m, Talk{with = to, asking = true, state = .Open, what = o.what, units = o.units, rounds = 1, last = opening, since = now,
+	                        demand = true})
+	m.awaiting   = to
+	m.awaitSince = now
+	m.awaitUntil = now + BG_DEAL_WAIT
+	return ""
+}
+
+
+/* The `#TellUnpaid` step (NEGOTIATION.md decision 16): to one it is loyal to
+ * (`to`), and tells them of the one that never repaid it (`of`). */
+agency_tell_unpaid :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, me: ^Referent, title: string, b: [^]Slot_Binding,
+                           n: i32) -> string {
+	to, of := dbound(b, n, "to"), dbound(b, n, "of")
+	/* said, it is done once the saying has completed */
+	for c in m.commitments[:m.ncommitments] {
+		if string(c.goal) == "debt_told" && c.settled && c.nparams > 1 && c.params[0].referent == to && c.params[1].referent == of do return ""
+	}
+	o := agency_debt_with(m, .Credit, of)
+	for &c in m.owed[:m.nowed] do if c.kind == .Credit && c.other == of && c.stage == .Refused do o = &c
+	if o == nil || o.stage != .Refused do return "nothing to tell of"
+	here, why := agency_find_to_speak(self, m, store, me, to, title)
+	if !here do return why
+	content := fmt.tprintf("#NeverRepaid & {{ what: %s, holder: %s, agreed: %v, when: %dms, attribution: #Saw & {{ sure: 30 }} }}", o.what,
+	                       knowledge_store_describe_looks(store, of), o.explicit, world_time(self.world).ms)
+	if !agency_act(self, m, title, store, "say", to, 0, 0, ns_utf8(content)) do return "it couldn't say it"
+	for &c in m.commitments[:m.ncommitments] {
+		if string(c.goal) == "debt_told" && c.nparams > 1 && c.params[0].referent == to && c.params[1].referent == of do c.settled = true
+	}
+	return ""
 }
 
 
@@ -968,7 +1496,7 @@ agency_deal_heard :: proc(self: ^Agency, m: ^Motivation, q: ^Question, said: ^tr
 	t: ^Talk = nil
 	for &u in m.talks[:m.ntalks] {
 		/* an answer to its own asking: its waiting takes it (agency_deal_answer) */
-		if u.asking && u.with == q.asker && (u.state == .Open || u.state == .Agreed) do return .Done
+		if u.asking && u.with == q.asker && (u.state == .Open || u.state == .Agreed) && !is_type(tc, said, "#Repaid") do return .Done
 		if !u.asking && u.with == q.asker && u.state == .Open do t = &u
 	}
 	printed: [4096]u8
@@ -985,7 +1513,28 @@ agency_deal_heard :: proc(self: ^Agency, m: ^Motivation, q: ^Question, said: ^tr
 		}
 		return .Done
 	case is_type(tc, said, "#Refuse"):
-		if t != nil do t.state = .Ended
+		if t != nil {
+			t.state = .Ended
+			if t.demand do agency_debt_refused(self, m, store, q.asker)
+		}
+		return .Done
+	case is_type(tc, said, "#Demand"), t != nil && t.demand && is_type(tc, said, "#Offer"):
+		/* a debt of its own asked for back: answered, whoever asks */
+		o := agency_debt_with(m, .Debt, q.asker)
+		if o == nil {
+			agency_note(self, m, fmt.tprintf("asked by R%d for something back: it owes it nothing", q.asker))
+			agency_act(self, m, "answering", store, "say", q.asker, 0, 0, ns_utf8(fmt.tprintf("#Refuse & {{ what: %s }}", what)))
+			return .Done
+		}
+		o.stage = .Late
+		if t == nil {
+			agency_add_talk(m, Talk{with = q.asker, state = .Open, what = o.what, units = o.units, since = world_time(self.world).ms, demand = true})
+			t = &m.talks[m.ntalks - 1]
+		}
+		arena := tri.arena_new()
+		defer tri.arena_free(arena)
+		s := debt_side(self, m, store, true, tri.value(tc, o.what, arena, nil, 0), o.units, q.asker, o.explicit)
+		agency_haggle(self, m, store, t, &s, deal_of(tc, tri.at(tc, said, "deal")))
 		return .Done
 	case is_type(tc, said, "#Agree"):
 		if t == nil do return .Done
@@ -996,6 +1545,8 @@ agency_deal_heard :: proc(self: ^Agency, m: ^Motivation, q: ^Question, said: ^tr
 		agency_agreed(self, m, store, t)
 		return .Done
 	case is_type(tc, said, "#Ask"), is_type(tc, said, "#Offer"):
+		using_ := is_type(tc, tri.at(tc, said, "deal"), "#Use")      /* a duty's, worth hearing whoever it is trusts */
+		worth  := 1 if using_ else worth
 		if worth <= 0 && worth + busy > 0 do return .Later
 		if worth <= 0 {
 			agency_note(self, m, fmt.tprintf("asked by R%d: worth %+d, it won't", q.asker, worth))
@@ -1014,6 +1565,10 @@ agency_deal_heard :: proc(self: ^Agency, m: ^Motivation, q: ^Question, said: ^tr
 			agency_note(self, m, fmt.tprintf("asked by R%d for something it hasn't", q.asker))
 			agency_act(self, m, "answering", store, "say", q.asker, 0, 0, ns_utf8(fmt.tprintf("#HaveNone & {{ what: %s }}", what)))
 			if t != nil do t.state = .Ended
+			return .Done
+		}
+		if using_ {
+			agency_use_asked(self, m, store, q.asker, said, what, thing)
 			return .Done
 		}
 		units := i32(dint(tc, said, "howMany", 1))
@@ -1108,12 +1663,10 @@ agency_hand_over :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store,
 		if have <= 0 do have = 1
 		give := min(have, o.units)
 		if agency_again(self, m, op, held, to) do return fmt.tprintf("%s R%d again, to no end", op, held)
-		/* lent, it is lent whole, for the loan's term: till what it is owed
-		 * back is due */
+		/* lent, it is lent whole, till it is to be back */
 		amount := i64(give)
 		if op == "lend" {
-			amount = BG_LOAN_TERM
-			for c in m.owed[:m.nowed] do if c.kind == .Credit && c.other == to && c.due > world_time(self.world).ms do amount = c.due - world_time(self.world).ms
+			amount = max(o.back - world_time(self.world).ms, 1)
 			give = o.units
 		}
 		if !agency_act(self, m, title, store, op, held, to, amount, nil) do return "it couldn't hand it over"
@@ -1157,11 +1710,32 @@ agency_deals_tick :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store
 		}
 		switch o.kind {
 		case .Credit:
-			wronged := i32(BG_WRONGED) if o.explicit else i32(BG_WRONGED) / 2
-			agency_note(self, m, fmt.tprintf("R%d owes it still: it trusts R%d less", o.other, o.other))
-			knowledge_store_adjust_trust_in(store, o.other, -wronged)
+			switch o.stage {
+			case .Running:
+				wronged := i32(BG_WRONGED) if o.explicit else i32(BG_WRONGED) / 2
+				agency_note(self, m, fmt.tprintf("R%d owes it still: it trusts R%d less", o.other, o.other))
+				knowledge_store_adjust_trust_in(store, o.other, -wronged)
+				/* and asks for it back, within a week */
+				o.stage, o.due = .Late, now + BG_RECALL
+				other := o.other
+				agency_settle_to(m, "asked_back", other)
+				agency_commit_to(self, m, "asked_back", now, now + BG_RECALL, other)
+				k += 1
+				continue
+			case .Late:
+				agency_debt_refused(self, m, store, o.other)      /* never had back: given up, and told of */
+				k += 1
+				continue
+			case .Refused:
+			}
 		case .Debt:
-			agency_note(self, m, fmt.tprintf("it never repaid R%d", o.other))
+			/* it is asked for it, or, in time, never */
+			if o.stage == .Running {
+				agency_note(self, m, fmt.tprintf("it never repaid R%d", o.other))
+				o.stage, o.due = .Late, now + BG_RECALL + BG_WARNING
+				k += 1
+				continue
+			}
 		case .Hand_Over:
 		}
 		agency_drop_owed(m, k)
@@ -1185,23 +1759,25 @@ agency_deals_tick :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store
 
 agency_deals_saved :: proc(m: ^Motivation, lines: ^[dynamic]string) {
 	for t in m.talks[:m.ntalks] {
-		append(lines, fmt.tprintf("talk %d %d %d %d %s %d %d %d %d %d %d %d %d %d %d %s", m.agent, t.with, 1 if t.asking else 0,
+		append(lines, fmt.tprintf("talk %d %d %d %d %s %d %d %d %d %d %d %d %d %d %d %d %d %s", m.agent, t.with, 1 if t.asking else 0,
 		                          int(t.state), encode_word(t.goal if t.goal != nil else ""), t.units, t.wanting, t.rounds, t.want,
 		                          t.since, int(t.last.kind), 1 if t.last.same else 0, t.last.extra, t.last.term, t.last.sum,
-		                          encode_word(t.what)))
+		                          t.last.now, 1 if t.demand else 0, encode_word(t.what)))
 	}
 	for o in m.owed[:m.nowed] {
-		append(lines, fmt.tprintf("owed %d %d %d %d %d %d %d %s", m.agent, int(o.kind), o.other, o.units, 1 if o.explicit else 0,
-		                          o.due, o.since, encode_word(o.what)))
+		append(lines, fmt.tprintf("owed %d %d %d %d %d %d %d %d %d %s", m.agent, int(o.kind), o.other, o.units, 1 if o.explicit else 0,
+		                          o.due, o.since, o.back, int(o.stage), encode_word(o.what)))
 	}
 }
 
 
+/* A line of a save from before a debt was asked back (decision 16) is two
+ * words shorter, and says neither: a debt running, nothing demanded. */
 agency_deals_restore :: proc(self: ^Agency, words: []string) -> bool {
-	if len(words) == 17 && words[0] == "talk" {
+	if (len(words) == 19 || len(words) == 17) && words[0] == "talk" {
 		m := agency_mind_of(self, Entity_ID(ns_long_long_value(words[1])))
 		goal := decode_word(ns_utf8(words[5]))
-		what := decode_word(ns_utf8(words[16]))
+		what := decode_word(ns_utf8(words[len(words) - 1]))
 		grown_to(&m.talks, m.ntalks)^ = Talk{with = u32(ns_long_long_value(words[2])), asking = ns_int_value(words[3]) != 0,
 		                         state = Talk_State(ns_int_value(words[4])),
 		                         goal = world_intern(self.world, goal) if len(string(goal)) > 0 else nil,
@@ -1209,19 +1785,22 @@ agency_deals_restore :: proc(self: ^Agency, words: []string) -> bool {
 		                         want = ns_int_value(words[9]), since = ns_long_long_value(words[10]),
 		                         last = Deal{kind = Deal_Kind(ns_int_value(words[11])), same = ns_int_value(words[12]) != 0,
 		                                     extra = ns_int_value(words[13]), term = ns_long_long_value(words[14]),
-		                                     sum = ns_int_value(words[15])},
+		                                     sum = ns_int_value(words[15]), now = ns_int_value(words[16]) if len(words) == 19 else 0},
+		                         demand = len(words) == 19 && ns_int_value(words[17]) != 0,
 		                         what = world_intern(self.world, what)}
 		m.ntalks += 1
 		free(rawptr(goal))
 		free(rawptr(what))
 		return true
 	}
-	if len(words) == 9 && words[0] == "owed" {
+	if (len(words) == 11 || len(words) == 9) && words[0] == "owed" {
 		m := agency_mind_of(self, Entity_ID(ns_long_long_value(words[1])))
-		what := decode_word(ns_utf8(words[8]))
+		what := decode_word(ns_utf8(words[len(words) - 1]))
 		grown_to(&m.owed, m.nowed)^ = Owed{kind = Owed_Kind(ns_int_value(words[2])), other = u32(ns_long_long_value(words[3])),
 		                       units = ns_int_value(words[4]), explicit = ns_int_value(words[5]) != 0,
 		                       due = ns_long_long_value(words[6]), since = ns_long_long_value(words[7]),
+		                       back = ns_long_long_value(words[8]) if len(words) == 11 else 0,
+		                       stage = Owed_Stage(ns_int_value(words[9])) if len(words) == 11 else .Running,
 		                       what = world_intern(self.world, what)}
 		m.nowed += 1
 		free(rawptr(what))

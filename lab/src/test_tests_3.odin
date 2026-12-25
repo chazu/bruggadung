@@ -3802,6 +3802,8 @@ ALL_TESTS := [?]Test_Case{
 	{"rationing",                     test_rationing},
 	{"armful_put_away",               test_armful_put_away},
 	{"deals",                         test_deals},
+	{"loan_unpaid",                   test_loan_unpaid},
+	{"duty_asks_its_household",       test_duty_asks_its_household},
 	{"asking_in_the_village",        test_asking_in_the_village},
 	{"where_neighbours_live",        test_where_neighbours_live},
 	{"never_came_home",              test_never_came_home},

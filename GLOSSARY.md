@@ -671,13 +671,22 @@ TES = TESSERA.md, VIL = VILLAGE.md. "d3" is a doc's decision
 - **Asking**: the general method a need's goal falls back on when no
   method holds: asking someone for a thing like what a method wants in
   hand, weighed against the asker's pride. *Avoid:* begging, requesting (a
-  `#Request` is Scenario 3's plea). (NEG d1, d2)
+  `#Request` is Scenario 3's plea). A duty's goal asks its household only,
+  for the **use** of a means of it (`#Use`: lent till the duty's window
+  closes, nothing owed). (NEG d1, d2, d15)
 - **Negotiation**: the exchange over a deal that every asking is: an ask
   (`#Ask`), counter-offers (`#Offer`), and an end, agreed (`#Agree`) or
   walked away from (`#Refuse`). *Avoid:* bargaining. Each side's
   **target**, what a deal must be worth to it to agree, falls round by
   round as its shrewdness and patience dispose. **Haggling**: the rounds of
   it. (NEG d6)
+- **Demand**: a lender's asking for a debt back, past its date (`#Demand`):
+  haggled as an ask is, over how much now and what new term for the rest.
+  Refused, the lender **gives the debt up**, and tells those it is loyal to
+  that it was never repaid (`#NeverRepaid`). *Avoid:* dunning. (NEG d16)
+- **A coin's worth**: what a coin is worth to an agent, haggling: what it
+  buys, more when it has few. *Avoid:* price (what a unit of goods is worth
+  in coins, a **pricing**). (NEG d14)
 - **Kindness**: what giving is worth to a giver: its generosity, more for
   the asker's need as it believes it, and its loyalty to the asker. (NEG
   d5)

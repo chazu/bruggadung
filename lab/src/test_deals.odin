@@ -73,6 +73,14 @@ test_deals_run :: proc(bo: Bo, until: i64 = 300000) -> Deals_Run {
 }
 
 
+/* Someone full, as of `now` (what they have used since is counted from it). */
+@(private = "file")
+test_fed :: proc(g: ^Proposal_Group, who: Entity_ID, now: i64) {
+	proposal_group_set_of_to(g, "Hungry.satiety", whole(who), 100)
+	proposal_group_set_of_to(g, "Hungry.fedAt", whole(who), now)
+}
+
+
 @(private = "file")
 test_deals_print :: proc(run: Deals_Run) {
 	for line in agency_log_of(run.agency, run.ada) do fmt.printf("      Ada %s\n", line)
@@ -118,7 +126,7 @@ test_deals :: proc() {
 		scheduler_run_until(run.s, time_make(86400000 + 60000))
 		g := proposal_group_group_with_phase(.System, "setup: a sack of grain for Ada")
 		proposal_group_create(g, "grain_sack", "Ada's sack", held_by(run.ada, 0))
-		proposal_group_set_of_to(g, "Hungry.satiety", whole(run.ada), 100)
+		test_fed(g, run.ada, 86400000 + 60000)
 		committer_submit(run.c, g)
 		scheduler_run_until(run.s, time_make(86400000 + 7 * 3600000))
 		repaid := test_logged_by(run.agency, run.ada, "#Repaid") && test_logged_by(run.agency, run.bo, "repaid it")
@@ -400,4 +408,151 @@ test_never_came_home :: proc() {
 		for line in log do fmt.printf("      Ada %s\n", line)
 	}
 	bg_check(waited && !early && gaveUp && over)
+}
+
+
+/*
+ * A duty that asks its household (NEGOTIATION.md decision 15): Ada, whose
+ * day it is to stock the woodpile, has no axe, and knows of none lying
+ * about; Bo, of her household (their beds side by side), has it in his
+ * hand, and Cy, a neighbour, another. Bo lends her his for the duty, with
+ * nothing owed; cutting wood with it himself, he keeps it. Without him,
+ * she asks nobody.
+ */
+@(private = "file")
+test_duty_run :: proc(boHas: bool, boCuts: bool) -> (run: Deals_Run, axe: Entity_ID) {
+	why: string
+
+	w := test_world(131)
+	bg_check(world_set_terrain_map(w, "village_map", &why))
+	c := test_committer(w)
+	committer_set_tracing(c, false)
+	activities := activities_with_world(w, c)
+	knowledge  := autorelease(knowledge_init_with_world(w))
+	agency     := autorelease(agency_init_with_world(w, c, knowledge))
+	s          := autorelease(scheduler_init_with_world(w, c))
+	agency_set_activities(agency, activities)
+	scheduler_set_activities(s, activities_as_activity_clock(activities))
+	scheduler_set_perception(s, knowledge_as_perception_phase(knowledge))
+	scheduler_set_decision(s, agency_as_decision_phase(agency))
+
+	g      := proposal_group_group_with_phase(.System, "setup: Ada's woodpile to stock, the axe in Bo's hand")
+	ada    := proposal_group_create(g, "woodcutter", "Ada", on_tile(60, 23, 0))
+	bo     := proposal_group_create(g, "woodcutter", "Bo", on_tile(62, 23, 0))
+	cy     := proposal_group_create(g, "woodcutter", "Cy", on_tile(60, 25, 0))
+	proposal_group_create(g, "birch", "a birch", on_tile(60, 20, 0))
+	pile   := proposal_group_create(g, "woodpile", "the woodpile", on_tile(63, 24, 0))
+	herBed := proposal_group_create(g, "bed", "Ada's bed", on_tile(58, 22, 0))
+	hisBed := proposal_group_create(g, "bed", "Bo's bed", on_tile(58, 24, 0))
+	cysBed := proposal_group_create(g, "bed", "Cy's bed", on_tile(36, 69, 0))
+	the    := proposal_group_create(g, "axe", "the axe", held_by(bo, 0)) if boHas else NO_ENTITY
+	other  := proposal_group_create(g, "axe", "Cy's axe", held_by(cy, 0))
+	for own in ([][2]Entity_ID{{ada, herBed}, {bo, hisBed}, {cy, cysBed}, {ada, pile}, {bo, pile}, {cy, other}}) {
+		claim := proposal_group_create(g, "ownership", "its own", location_make_none())
+		proposal_group_set_of_to(g, "Claim.quantity", whole(claim), 1)
+		proposal_group_relate(g, .Claimant, whole(claim), whole(own[0]))
+		proposal_group_relate(g, .Claim_Subject, whole(claim), whole(own[1]))
+	}
+	committer_submit(c, g)
+	scheduler_run_until(s, time_make(2000))
+	ada, bo, cy, pile = proposal_group_id_for(g, ada), proposal_group_id_for(g, bo), proposal_group_id_for(g, cy),
+	                    proposal_group_id_for(g, pile)
+	if boHas do axe = proposal_group_id_for(g, the)
+	agency_control(agency, cy)
+	for who in ([]Entity_ID{ada, bo}) {
+		agency_control(agency, who)
+		if who == bo && !boCuts do continue
+		r := test_referent_of(knowledge_store_of(knowledge, who), pile)
+		bg_check(agency_undertake_every_with(agency, who, "woodpile_stocked", world_time(w).ms if who == bo else world_time(w).ms + 60000,
+		                                     world_time(w).ms + 8 * 3600000, "work", 86400000, {{"woodpile", r}}))
+	}
+	scheduler_run_until(s, time_make(world_time(w).ms + 40 * 60000))
+	run.world, run.agency, run.s, run.c, run.ada, run.bo = w, agency, s, c, ada, bo
+	run.grain = cy
+	return
+}
+
+
+test_duty_asks_its_household :: proc() {
+	{
+		run, axe := test_duty_run(true, false)
+		cy := test_referent_of(knowledge_store_of(run.agency.knowledge, run.ada), run.grain)
+		ok := test_logged_by(run.agency, run.ada, "its household's duty: asking R") && test_logged_by(run.agency, run.bo, "agreed") &&
+		      !test_logged_by(run.agency, run.ada, fmt.tprintf("asking R%d", cy)) &&
+		      agency_mind_of(run.agency, run.ada).nowed == 0 && agency_mind_of(run.agency, run.bo).nowed == 0 &&
+		      test_logged_by(run.agency, run.ada, "fell R")
+		if !ok do test_deals_print(run)
+		bg_check(ok)
+		holder := world_location_of(run.world, axe)
+		bg_check(holder.place == run.ada)
+	}
+	{
+		run, axe := test_duty_run(true, true)
+		ok := test_logged_by(run.agency, run.bo, "its own use of it") && test_logged_by(run.agency, run.bo, "refused") &&
+		      world_location_of(run.world, axe).place == run.bo
+		if !ok do test_deals_print(run)
+		bg_check(ok)
+	}
+	{
+		run, _ := test_duty_run(false, false)
+		cy := test_referent_of(knowledge_store_of(run.agency.knowledge, run.ada), run.grain)
+		ok := !test_logged_by(run.agency, run.ada, fmt.tprintf("asking R%d", cy))
+		if !ok do test_deals_print(run)
+		bg_check(ok)
+	}
+}
+
+
+/*
+ * A loan unpaid (NEGOTIATION.md decision 16): Bo, mean and shrewd, lent Ada
+ * grain, back within a day. With nothing to give him, she repays nothing:
+ * he asks for it back, and she offers it all by a new term, and no more. As
+ * shrewd as he is, he walks away, gives it up, and tells his kin, Kit, who
+ * trusts her less for it. Less shrewd, he gives her the new term; and come
+ * by some grain, she keeps to it.
+ */
+test_loan_unpaid :: proc() {
+	for spare in ([2]bool{false, true}) {
+		run   := test_deals_run(Bo{generosity = 0, shrewdness = 100, satiety = 100, holds = "grain"}, 1000)
+		know  := run.agency.knowledge
+		g     := proposal_group_group_with_phase(.System, "setup: Kit, Bo's kin, by him")
+		kit   := proposal_group_create(g, "farmer", "Kit", on_tile(23, 71, 0))
+		proposal_group_set_of_to(g, "Hungry.satiety", whole(kit), 100)
+		committer_submit(run.c, g)
+		scheduler_run_until(run.s, time_make(2000))
+		kit = proposal_group_id_for(g, kit)
+		g   = proposal_group_group_with_phase(.System, "setup: kin")
+		bond := proposal_group_create(g, "kin_bond", "kin", location_make_none())
+		proposal_group_set_of_to(g, "Bond.bondOf", whole(bond), i64(run.bo))
+		proposal_group_set_of_to(g, "Bond.toward", whole(bond), i64(kit))
+		committer_submit(run.c, g)
+		scheduler_run_until(run.s, time_make(300000))
+		agency_control(run.agency, kit)
+		kits  := knowledge_store_of(know, kit)
+		adaR  := test_referent_of(kits, run.ada)
+		trust := knowledge_store_trust_in(kits, adaR)
+
+		/* all three fed, every two hours, so that none asks for more */
+		for k in 1 ..= 108 {
+			scheduler_run_until(run.s, time_make(i64(k) * 2 * 3600000))
+			g = proposal_group_group_with_phase(.System, "setup: fed")
+			for who in ([]Entity_ID{run.ada, run.bo, kit}) do test_fed(g, who, i64(k) * 2 * 3600000)
+			if spare && k == 1 do proposal_group_set_of_to(g, "Agent.shrewdness", whole(run.bo), 0)
+			if spare && k == 15 do proposal_group_create(g, "grain_sack", "Ada's sack", held_by(run.ada, 1))      /* past its date */
+			committer_submit(run.c, g)
+		}
+		told := knowledge_store_finding(kits, "#Defaulted", adaR)
+		after := knowledge_store_trust_in(kits, adaR)
+		ok := test_logged_by(run.agency, run.bo, "for it back")
+		if spare {
+			ok &&= test_logged_by(run.agency, run.bo, "repaid it") && told == nil && after == trust
+		} else {
+			ok &&= test_logged_by(run.agency, run.bo, "it gives it up") && told != nil && after < trust
+		}
+		if !ok {
+			fmt.printf("    Kit trusted her %d, then %d; told: %v\n", trust, after, told != nil)
+			test_deals_print(run)
+		}
+		bg_check(ok)
+	}
 }
