@@ -11,11 +11,13 @@
 // - abstract: as reduced.
 // - frozen:   it neither perceives nor decides; contact raises it.
 // - body:     injury is things.tri's (#Agent), felt as pain less adrenaline.
-//             At 100 it dies, whoever it is (VILLAGE.md decision 7): it is
+//             At 100 it dies, whoever it is and whatever the harm (a blow,
+//             a shot, hunger, the cold; VILLAGE.md decision 7): it is
 //             its `remains`, a blueprint (a carcass, hunting/; else a
 //             corpse), as heavy as it was.
-// - code:     effect_hit; effect_flee, to get clear; injure and die
-//             (src/act_actions.odin), and agency forgetting the dead's mind.
+// - code:     effect_flee, to get clear; die (src/act_actions.odin), the
+//             Body kind's reaction to an injury of 100; and agency
+//             forgetting the dead's mind.
 
 package harm
 
@@ -30,19 +32,17 @@ corpse: #Body & { material: "flesh", mass: 1kg }
 // Harmed: who struck.
 #Harming: #Frame & { attacker: #Agent }
 
-// The effect in code that an operation here names (actions.tri).
-#Effect: "hit"
-
 // Hit someone in reach (AGENCY.md §13): a blow, an injury of 15 to its
 // body, which it feels, and knows who dealt.
 hit: #Operation & {
-    effect:   "hit"
     duration: 1s
     uses:     ["hands"]
     roles: {
-        actor: #Agent
-        item:  #Agent
+        actor: #Agent & { id: $a }
+        item:  #Agent & { id: $i }
     }
+    changes: [{ changedOf: "item", changed: "injury", changedBy: 15 }]
+    emits:   [{ event: "struck", subject: $i, other: $a }]
 } @family(operations)
 
 // Struck (a #Struck finding, about who struck): a threat, weighed against

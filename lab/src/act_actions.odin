@@ -2449,46 +2449,6 @@ content_authorizes :: proc(world: ^World, content: Entity_ID) -> bool {
 }
 
 
-/* A custody claim (INSTITUTIONS.md decision 7) of the actor's on the
- * entity, in the group. */
-@(private = "file")
-take_custody :: proc(g: ^Proposal_Group, actor: Entity_ID, of: Entity_ID, key: cstring) {
-	claim: Entity_ID
-
-	claim = proposal_group_create(g, "custody", key, location_make_none())
-	proposal_group_relate(g, .Claimant, whole(claim), whole(actor))
-	proposal_group_relate(g, .Claim_Subject, whole(claim), whole(of))
-}
-
-
-/* Confiscating: the thing out of its holder's hand into the officer's, from
- * where it is (if it has moved meanwhile, the stage fails), and into the
- * watch's custody. */
-@(private = "file")
-effect_confiscate :: proc(world: ^World, a: Action, amount: i64, g: ^Proposal_Group) -> string {
-	hand: i32
-
-	hand = free_hand(world, a.roles[.Actor])
-	if hand < 0 {
-		return "no hand is free"
-	}
-	proposal_group_move_to_expecting(g, whole(a.roles[.Item]), held_by(a.roles[.Actor], hand),
-	                                 world_location_of(world, a.roles[.Item]))
-	take_custody(g, a.roles[.Actor], a.roles[.Item], "confiscated")
-	return ""
-}
-
-
-/* Arresting: the person into the watch's custody, an event it perceives;
- * what it does then is its own decision. */
-@(private = "file")
-effect_arrest :: proc(world: ^World, a: Action, amount: i64, g: ^Proposal_Group) -> string {
-	take_custody(g, a.roles[.Actor], a.roles[.Item], "under arrest")
-	proposal_group_emit_subject_other_detail(g, "arrested", whole(a.roles[.Item]), whole(a.roles[.Actor]), nil)
-	return ""
-}
-
-
 /* Fleeing: straight away from the one fled, as far as the operation runs
  * (`run`, four tiles if it says none), on the map, and along its edge where
  * straight away is off it. */
@@ -2531,19 +2491,6 @@ effect_flee :: proc(world: ^World, a: Action, amount: i64, g: ^Proposal_Group) -
 }
 
 
-/* A blow (AGENCY.md §13): an injury to the one hit, which it feels, and
- * knows who dealt. Hitting oneself does nothing. */
-@(private = "file")
-effect_hit :: proc(world: ^World, a: Action, amount: i64, g: ^Proposal_Group) -> string {
-	if a.roles[.Item] == a.roles[.Actor] {
-		return "one cannot hit oneself"
-	}
-	injure(world, g, a.roles[.Item], a.roles[.Actor], 15)
-	return ""
-}
-
-
-
 /* A shot (content/hunting/): it strikes by a seeded draw, as the bow aims
  * at that many tiles and the hunter's stalking; struck, the game is
  * wounded as the bow wounds, and knows who shot. Struck or missed, the
@@ -2575,14 +2522,13 @@ effect_shoot :: proc(world: ^World, a: Action, amount: i64, g: ^Proposal_Group) 
 
 
 /* An injury to a body (things.tri's #Agent), which it feels, and knows who
- * dealt (a "struck" event, a #Struck finding); at 100 it dies. */
+ * dealt (a "struck" event, a #Struck finding), as harm/'s blow does; at 100
+ * it dies (the Body kind's reaction, kinds_body_kind.odin). */
 injure :: proc(world: ^World, g: ^Proposal_Group, victim: Entity_ID, by: Entity_ID, amount: i64) {
 	injury: i64
 	world_get_field(world, "Agent.injury", victim, &injury)
-	after := min(injury + amount, 100)
-	proposal_group_set_of_to(g, "Agent.injury", whole(victim), after)
+	proposal_group_set_of_to(g, "Agent.injury", whole(victim), min(injury + amount, 100))
 	proposal_group_emit_subject_other_detail(g, "struck", whole(victim), whole(by), nil)
-	if after >= 100 do die(world, g, victim)
 }
 
 
@@ -2590,7 +2536,7 @@ injure :: proc(world: ^World, g: ^Proposal_Group, victim: Entity_ID, by: Entity_
  * 100 is its remains (its `remains`, a blueprint: a deer's carcass, a
  * person's corpse), as heavy as it was, where it was; what it held falls
  * there. Its mind goes with it (agency), and its activities end, their
- * actor gone. */
+ * actor gone. Whatever the harm was: a blow, a shot, hunger, the cold. */
 die :: proc(world: ^World, g: ^Proposal_Group, body: Entity_ID) {
 	held: [8]Entity_ID
 	at := world_location_of(world, body)
@@ -2652,10 +2598,7 @@ effects := [?]Named_Effect{
 	{"write",     effect_write},
 	{"read",      effect_read},
 	{"rotate",    effect_rotate},
-	{"confiscate", effect_confiscate},
-	{"arrest",    effect_arrest},
 	{"flee",      effect_flee},
-	{"hit",       effect_hit},
 	{"work",      effect_work},
 	{"copy",      effect_copy},
 	{"reveal",    effect_reveal},
@@ -3318,6 +3261,14 @@ perform :: proc(world: ^World, committer: ^Committer, action: Action, amount: i6
 	rate: i64
 
 	reason = ""
+	/* its other roles are others: no menu offers itself, and a command that
+	 * names it (hit me) is refused */
+	for r in Role.Item ..< Role.Count {
+		if action.roles[r] != NO_ENTITY && action.roles[r] == action.roles[.Actor] {
+			if error != nil do error^ = fmt.tprintf("one cannot %s oneself", action.operation)
+			return nil
+		}
+	}
 	if match_action(world, action, &result, &reason) == .Incompatible {
 		if error != nil {
 			error^ = reason

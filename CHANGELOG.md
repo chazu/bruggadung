@@ -1,8 +1,8 @@
 # Changelog
 
-> **Status: built.** Checked on 2026-11-19 against `5750de8`. Made from
-> `git log --since=2026-11-01`: 129 commits and 6 merges, from 2026-11-02
-> to 2026-11-19.
+> **Status: built.** Checked on 2026-12-25. To 2026-11-19 made from
+> `git log --since=2026-11-01` (129 commits and 6 merges); since, added to
+> with each change.
 
 What changed in bruggadung since 2026-11-01, by topic. In each topic the
 oldest change is first. Each line names its commit. For the reasons and
@@ -40,6 +40,13 @@ For where each design doc stands, read the status line under its title.
   attribute is an error (defects 9 and 10; `d1be273`, merge `f7987ff`).
 - 2026-11-19: the content hash covers attributes and feature names
   (defect 6; `2123232`, merge `4f15898`).
+- 2026-12-25: attributes come from every parent, residuals past the cap are
+  counted, and a lookup adds nothing (defects 3, 4 and 8, and half of 11;
+  `a48e59c`).
+- 2026-12-25: in the language server, a syntax error in one file no longer
+  hides the others' diagnostics (defect 12; `a04f76b`).
+- 2026-12-25: `@names(families)`: a field's text must name an instance
+  (REVIEW.md §3.3; `f0d35fa`).
 
 ## The lab: the port to Odin, the build and CI
 
@@ -61,6 +68,12 @@ For where each design doc stands, read the status line under its title.
   (`93eeaa4`).
 - 2026-11-19: a fixed cap that skipped silently is a cap fault, or a list
   that grows (REVIEW.md §4.4, §5 item 5; `f405c3a`, merge `5750de8`).
+- 2026-12-25: the sanitizer's runtime in the Linux image, and a stack of
+  8 MB on Windows (`9ae9fa5`).
+- 2026-12-25: a scenario's save and state hash hold all its systems keep,
+  minds and knowledge too; a village restored goes on as it would have;
+  random actions checked for what they make or lose (REVIEW.md §4.5,
+  §4.6).
 
 ## Terrain and Orogen
 
@@ -200,6 +213,15 @@ For where each design doc stands, read the status line under its title.
 - 2026-11-12: a buyer carries its purse in its household's pouch
   (`53dbc96`).
 - 2026-11-12: brewing, a topic with no code of its own (`6cbe6dd`).
+- 2026-12-25: each topic adds its own words to the root's open
+  vocabularies, and kinds are written as types (REVIEW.md §5 items 3 and 4;
+  `8aa7fd6`).
+- 2026-12-25: a coin is worth what it buys; a duty asks its household for
+  the use of a thing; a debt unpaid is asked for back, and told of
+  (NEGOTIATION.md decisions 14 to 16).
+- 2026-12-25: hitting, confiscating and arresting are declared, and
+  whatever injures to 100 kills, hunger and the cold too (EFFECTS.md step
+  4).
 
 ## Machines and latent assembly
 

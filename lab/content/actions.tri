@@ -114,7 +114,8 @@
 // of the kind its holder has already, if any (a harvest, with the armful).
 // `madeAs` says fields of what is made, where its blueprint's won't do: as
 // heavy as what it was carved from (`madeAs: #Body & { mass: $m }`), a
-// bond's two ends. With no `at` it is made nowhere, as a bond is.
+// bond's two ends. With no `at` it is made nowhere, as a bond is. A claim
+// made is its `claimant`'s, on what is `claimed` (law/'s custody).
 // Into a hand, a made thing goes as a moved one does.
 // An operation's `now` is the time its effect commits (`becomesAt: $now +
 // $k`), its `parameter` the command's (how many), its `said` and `written`
@@ -129,7 +130,7 @@
 #Moves:    #OfSome & { moved: ref, into: #Place, passes: bool, lends: bool, until: time }
 #Consumes: #OfSome & { consumed: ref, because: text }
 #Emits:    { event: text, subject: ref, other: ref, detail: text }
-#Makes:    { blueprint: text, at: #Place, called: text, splitFrom: ref, many: int & >=1, gathered: bool, madeAs: #Thing }
+#Makes:    { blueprint: text, at: #Place, called: text, splitFrom: ref, many: int & >=1, gathered: bool, madeAs: #Thing, claimant: ref, claimed: ref }
 #Changes:  { changedOf: text, changed: text, changedBy: int }
 
 // Looking at something within reach changes nothing in the world: it is

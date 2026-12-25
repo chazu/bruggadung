@@ -779,6 +779,9 @@ apply_declared_effect :: proc(world: ^World, action: Action, stage: i64, amount:
 			thing := proposal_group_create(group, world_intern(world, ns_utf8(blueprint)),
 			                               world_intern(world, ns_utf8(called if named else blueprint)), at)
 			if cut do proposal_group_relate(group, .Split_From, whole(thing), whole(from))
+			/* a claim: whose, and on what */
+			if who, whose := ref_of(tc, tri.at(tc, made, "claimant")); whose do proposal_group_relate(group, .Claimant, whole(thing), whole(who))
+			if of, claimed := ref_of(tc, tri.at(tc, made, "claimed")); claimed do proposal_group_relate(group, .Claim_Subject, whole(thing), whole(of))
 			if reason := declared_made_as(world, shape, tri.at(tc, made, "madeAs"), thing, group); reason != "" do return reason
 			if into == NO_ENTITY do into = thing
 			else do proposal_group_merge(group, whole(thing), whole(into))

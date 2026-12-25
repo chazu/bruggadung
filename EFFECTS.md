@@ -1,11 +1,10 @@
 # Effects as data
 
-> **Status: accepted, built in part.** Checked on 2026-11-19 against
-> `5750de8`. The decisions date from 2026-11-11. Steps 1 to 3 of the order
+> **Status: accepted, built in part.** Checked on 2026-12-25.
+> The decisions date from 2026-11-11. Steps 1 to 3 of the order
 > of work are built (lab/src/act_declared.odin,
 > lab/src/test_declared.odin). Step 4 is under way:
-> lab/src/act_actions.odin still has 22 named effects, as the section
-> below says. Of step 5, resting is built. Steps 6 to 8 are not built.
+> lab/src/act_actions.odin still has 18 named effects, and `fill`. Of step 5, resting is built. Steps 6 to 8 are not built.
 
 ## Status and scope
 
@@ -14,7 +13,7 @@ work are built: step 2 in Triangle (arithmetic that goes with a pattern;
 `math.Min`, `math.Max`, `math.Clamp`), steps 1 and 3 in
 `lab/src/act_declared.odin`: `after`, `moves`, `makes`, `consumes`,
 `emits` and `changes`, for an operation or a stage. Step 4 is under way
-(22 named effects are left), and of step 5, resting. The rest
+(19 named effects are left), and of step 5, resting. The rest
 is a draft. It takes up
 REVIEW.md §3.1 (and step 7 of its order of work) and turns it into a design
 that could be built an operation at a time.
@@ -502,12 +501,17 @@ done after: the first conversions use only the three there are.
      (decision 6): a handful made in a free hand, the patch one fewer.
      That it has a handful is required of the role, where the procedure
      refused.
-   Left named, and why: `hit` and `shoot` (an injury that reaches 100 is
-   a death, which is code: it wants to be the body's reaction to its
-   injury, as a plot's standing is to its count); `hire` (a bond made
-   with its two ends set: `makes` sets no fields; declared since, by
-   `madeAs`: "Found in brewing"); `confiscate` and
-   `arrest` (custody is a claim made).
+   - Hitting is declared, a `changes` of the injury and a "struck" event.
+     An injury that reaches 100 is a death by the Body kind's reaction, as
+     a plot's standing is to its count (src/kinds_body_kind.odin), so
+     whatever harms kills: hunger and the cold, which had stopped at 100.
+     That one can't hit oneself is every operation's now: `perform`
+     refuses a role that is the actor again.
+   - Confiscating and arresting are declared: a claim made says whose it
+     is and on what (`makes`' `claimant` and `claimed`, its two edges).
+     Hiring was declared before, by `madeAs` ("Found in brewing").
+   Left named, and why: `shoot` (it strikes by a seeded draw, and content
+   has no chance to give an effect).
 5. Resting is done, `fill` is not. `rest` was three things by its name:
    fatigue gone, a watch on the air hung on the activity by `perform`,
    and breathing as at rest (the atmosphere domain). Now a rest is an
@@ -523,7 +527,9 @@ done after: the first conversions use only the three there are.
 6. Roles read generically.
 7. Expectation kept on the activity, and compared.
 8. Later, and separately: role and field names in `changes` checked as
-   names, not `text` (decision 5).
+   names, not `text` (decision 5). Goals and operations named in text are
+   (`@names(goals)`, checked at load), and slots by a test
+   (`slots_named`): REVIEW.md §3.3.
 
 The test REVIEW.md proposes holds here: the next topic adds no Odin outside
 its tests.
@@ -597,7 +603,7 @@ Two things it ran into:
   }`), each a field of a component its blueprint has, set as it is made;
   and a thing made with no `at` is made nowhere. Wort is as heavy as the
   grain by what `mash` says, and hiring is declared (a bond, its two
-  ends): 22 named effects are left. `mash` still takes one portion: ale
+  ends): 22 named effects were left. `mash` still takes one portion: ale
   is a stack, a measure a portion's weight, and a becoming makes one
   unit.
 - **A method matches only what is seen.** `mashesInto` had to be

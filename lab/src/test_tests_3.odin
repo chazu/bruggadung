@@ -2251,8 +2251,8 @@ test_sawn_after :: proc(fatigue: i64, at: i64, suspend: bool, injureAt: i64, don
 	if injureAt != 0 {
 		/* hurt, mid-stroke: its pace changes from then */
 		scheduler_run_until(st.s, time_make(injureAt))
-		g = proposal_group_group_with_phase(.System, "setup: a cut hand")
-		proposal_group_set_of_to(g, "Agent.injury", whole(worker), 100)
+		g = proposal_group_group_with_phase(.System, "setup: a cut hand, as bad as can be lived with")
+		proposal_group_set_of_to(g, "Agent.injury", whole(worker), 99)
 		committer_submit(st.c, g)
 	}
 	scheduler_run_until(st.s, time_make(at))
@@ -2288,7 +2288,7 @@ test_work_rate :: proc() {
 	 * 5 s, not 4, and through at 11 s, not 8 */
 	bg_check(test_sawn_after(0, 4900, false, 2000, &done) == 25)
 	bg_check(test_sawn_after(0, 5100, false, 2000, &done) == 50)
-	bg_check(test_sawn_after(0, 11000, false, 2000, &done) == 75)
+	bg_check(test_sawn_after(0, 10900, false, 2000, &done) == 75)
 	bg_check(test_sawn_after(0, 11200, false, 2000, &done) == 100)
 }
 

@@ -28,7 +28,7 @@ test_death :: proc() {
 
 	g := proposal_group_group_with_phase(.System, "setup: one hurt nearly to death, holding an axe, and one who strikes")
 	victim  := proposal_group_create(g, "farmhand", "the victim", on_tile(5, 5, 0))
-	striker := proposal_group_create(g, "farmhand", "the striker", on_tile(6, 5, 0))
+	striker := proposal_group_create(g, "farmer", "the striker", on_tile(6, 5, 0))
 	axe     := proposal_group_create(g, "axe", "an axe", held_by(victim, 0))
 	proposal_group_set_of_to(g, "Agent.injury", whole(victim), 90)
 	committer_submit(c, g)
@@ -55,6 +55,20 @@ test_death :: proc() {
 	/* the striker lives, and is unhurt */
 	injury: i64
 	bg_check(world_is_live(w, striker) && world_get_field(w, "Agent.injury", striker, &injury) && injury == 0)
+	/* nobody hits itself */
+	bg_check(perform(w, c, action_make("hit", striker, striker, NO_ENTITY), 0, &error) == nil && ns_contains(error, "oneself"))
+
+	/* and hunger kills as a blow does: its reserves long gone, an injury of
+	 * 99 is 100 within the two hours */
+	bodies := autorelease(bodies_init_with_world(w))
+	scheduler_add_domain(s, bodies_as_domain(bodies))
+	g = proposal_group_group_with_phase(.System, "setup: the striker starving, all but dead of it")
+	proposal_group_set_of_to(g, "Hungry.satiety", whole(striker), 0)
+	proposal_group_set_of_to(g, "Hungry.reserves", whole(striker), 0)
+	proposal_group_set_of_to(g, "Agent.injury", whole(striker), 99)
+	committer_submit(c, g)
+	scheduler_run_until(s, time_make(world_time(w).ms + 3 * 3600 * 1000))
+	bg_check(!world_is_live(w, striker))
 }
 
 
