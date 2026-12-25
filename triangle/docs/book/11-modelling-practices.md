@@ -68,15 +68,17 @@ has only that one field.
 ```cue
 #Looks: { look: text }
 ...
-#OfKind: { kindOf: text }
+#OfKind: { kindOf: _ }
 ...
-#Look: #Looks & #OfKind & { prevails: *0 | int }
+#Look: #Looks & #OfKind & { ofBlueprint: text, prevails: *0 | int }
 ...
 #Seen: #OfKind & {}
 ```
 
 `#Look` and `#Seen` both say which kind of entity they are about. `kindOf`
-is on `#OfKind`, and both inherit it.
+is on `#OfKind`, and both inherit it. Its value is a type (`kindOf: #Food`),
+not the type's name in text: the checker knows a type, and a misspelt one is
+an error.
 
 **Why it works.** The field has one meaning in all content. Code that reads
 `kindOf` works for each type below `#OfKind`.
@@ -290,10 +292,10 @@ code must change for each new kind.
 the instances in a family. The code reads the family.
 
 ```cue
-vat_seen: #Seen & { kindOf: "#Vat" } @family(seen)
+vat_seen: #Seen & { kindOf: #Vat } @family(seen)
 ...
-body_look:      #Look & { kindOf: "#Body", look: "body", prevails: -1 } @family(looks)
-agent_look:     #Look & { kindOf: "#Agent", look: "agent", prevails: 3 } @family(looks)
+body_look:      #Look & { kindOf: #Body, look: "body", prevails: -1 } @family(looks)
+agent_look:     #Look & { kindOf: #Agent, look: "agent", prevails: 3 } @family(looks)
 ...
 
 coat_persists: #Persistence & { feature: "coat", persists: 1d } @family(persistence)

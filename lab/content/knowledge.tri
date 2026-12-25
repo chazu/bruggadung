@@ -83,22 +83,24 @@
 // it is seen worn at least this much (a part's `wear`); weighed again as
 // it is seen, so a part serviced stops being so
 #Wearing:    #Premise & { wearing: int }
-// it is in sight now, seen as this kind ("#Agent": a person); weighed at
+// it is in sight now, seen as just this kind (#Agent: a person, and no
+// animal); weighed at
 // every perception, so it stops holding once it is out of sight
-#Sighted:    #Premise & { sighted: text }
+#Sighted:    #Premise & { sighted: #Body }
 
 // What a rule may need of the agent: a skill, an #Agent field of its name
-// (`wary`, an animal's; `stalking`, a hunter's: hunting/).
-#Skill: "painting" | "wary" | "stalking"
+// (`painting`, things.tri's). A topic whose skill it is adds its own to
+// these, with its field (`#Skill: "wary"`, hunting/).
+#Skill: "painting"
 
-// `concludes` is a #Finding type; `weight` the credence it lends, in dB. A
+// `concludes` is a kind of finding; `weight` the credence it lends, in dB. A
 // `deliberate` rule takes thought: it is drawn only when the agent
 // investigates (KNOWLEDGE.md §9).
 #Rule: {
     premises:   [...#Premise]
     skill:      #Skill
     mastery:    int & >=0 & <=100
-    concludes:  text
+    concludes:  #Finding
     weight:     int & >=0 & <=30
     deliberate: *false | true
 }
@@ -107,7 +109,7 @@
 usually_puts: #Rule & {
     premises:  [#Repeated & { repeated: 3 }]
     mastery:   0
-    concludes: "#Habit"
+    concludes: #Habit
     weight:    10
 } @family(rules)
 
@@ -116,7 +118,7 @@ usually_puts: #Rule & {
 // kind is (a bed: where one lives). Whoever has one of its own knows, from
 // the start, the others within `around` tiles of it: where each stands,
 // and whose it is, its owners known by sight wherever it sees them.
-#Common: { whose: text, around: int & >=0 }
+#Common: { whose: #Body, around: int & >=0 }
 
 // How long features usually last (KNOWLEDGE.md §8, CONTENT_LANGUAGE.md §17's
 // recognition): a coat changes daily, the rest of how someone looks hardly

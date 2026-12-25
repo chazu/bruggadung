@@ -82,14 +82,22 @@ hunger.#Food: #Perishable & {
     mealKeepsFor: *2d | time & >=0ms & <=100d  @field(content, saved, inspect)
 }
 
+// An order a method may choose by (agency.tri): the kind that keeps least
+// first (its `keepsFor`), meat before grain, so it is eaten before it
+// spoils (METHODS.md).
+#Order: "keeps"
+
+// What spoiled things are made of (#Spoiled, below).
+#Material: "rot"
+
 // Spoiled: what was food (or a carcass, hunting/), gone off. It isn't
 // food, nor made of it (things.tri's "rot", no kind of food): eating takes
 // something made of food (hunger/eating.tri), and nobody values it as food.
 // It rots away to nothing in ten days, wherever it is.
 #Spoiled: #Body & #Perishable & { keepsFor: 10d, becomes: "" }
 
-spoiled_seen: #Seen & { kindOf: "#Spoiled" } @family(seen)
-spoiled_look: #Look & { kindOf: "#Spoiled", look: "food.spoiled" } @family(looks)
+spoiled_seen: #Seen & { kindOf: #Spoiled } @family(seen)
+spoiled_look: #Look & { kindOf: #Spoiled, look: "food.spoiled" } @family(looks)
 
 // Its mass is what spoiled, carved from it.
 spoiled_food: #Spoiled & { material: "rot", mass: 1g }

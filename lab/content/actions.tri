@@ -15,9 +15,9 @@
 // - frozen:  its activities wait; risen, a stage long due ends at once
 //            (REALITY.md step 4; activities.tri).
 // - code:    an `effect` names a function in src/act_actions.odin
-//            (effect_drive, effect_walk, ...). #Effect lists them all: a
-//            topic's new named effect is added there and in the code
-//            together.
+//            (effect_drive, effect_walk, ...). #Effect has the root's
+//            own, and a topic adds its named effect to it, beside the
+//            operation, and in the code, together.
 // - code:    a declared effect is applied by one procedure for all
 //            (src/act_declared.odin), which resolves the operation against
 //            the truth: `after`, `moves`, `makes`, `consumes`, `emits`
@@ -45,7 +45,9 @@
 //            (src/act_activities.odin); they are compacted into digests
 //            after the world's history window (src/core_world.odin).
 
-#Effect: "drive" | "fill" | "walk" | "say" | "analyse" | "write" | "read" | "rotate" | "strike" | "copy" | "reveal" | "replace" | "cut" | "shape" | "issue" | "confiscate" | "arrest" | "flee" | "hit" | "work" | "service" | "shoot"
+// The named effects: walking's here; a topic adds its own beside the operation
+// that names it (`#Effect: "drive"`, nails/).
+#Effect: "walk"
 
 // Which roles an operation has is its roles' type: a structure's type is the
 // most general one with all its features.

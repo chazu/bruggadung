@@ -31,8 +31,8 @@ coins_400: #Coins & { material: "brass", unit: "coin", unitMass: 10g, count: 400
 // Where a household keeps its coins.
 coffer: #Container & { material: "oak", mass: 8kg, capacity: 4 }
 
-coin_look:   #Look & { kindOf: "#Coins", look: "coins", prevails: 1 } @family(looks)
-coffer_look: #Look & { kindOf: "coffer", look: "container.coffer" } @family(looks)
+coin_look:   #Look & { kindOf: #Coins, look: "coins", prevails: 1 } @family(looks)
+coffer_look: #Look & { ofBlueprint: "coffer", look: "container.coffer" } @family(looks)
 
 // What a unit of something like `valued` is worth to an agent in coins: its
 // `coins`, the most of those whose `valued` it believes the thing to be;

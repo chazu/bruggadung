@@ -1188,6 +1188,9 @@ TES = TESSERA.md, VIL = VILLAGE.md. "d3" is a doc's decision
 - **Burden**: what an agent carries, in its hands, on its back and at its
   belt, with what is in that. Past the light amount (15 kg) it slows a walk: half
   pace at 55 kg. (VIL d11)
+- **Set down** (what may be): a thing its holder may put down to free a
+  hand (`#SetDown`: a hide, a log, a tool), as its own topic says; goods
+  are told by what they are. (lab/content/carrying/)
 - **Stow**: what an operation that stows takes, or is handed (gathering,
   picking up, butchering, a purchase), goes into a pack its taker carries
   if it fits, else into a free hand. (VIL d11)

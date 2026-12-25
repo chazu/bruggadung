@@ -1962,7 +1962,6 @@ know_rules :: proc(self: ^Knowledge) -> []Read_Rule {
 	v:    ^tri.Node
 	lo:   i64
 	hi:   i64
-	n:    uint
 	text: [64]u8
 
 	if self.rulesRead do return self.rules[:]
@@ -1975,11 +1974,8 @@ know_rules :: proc(self: ^Knowledge) -> []Read_Rule {
 		rule.tag  = world_intern(self.world, cstring(tri.index_tag(family, i)))
 		v = tri.at(tc, rule.node, "deliberate")
 		rule.deliberate = v != nil && tri.node_type(v) == tri.type_named(tc, "true")
-		v = tri.at(tc, rule.node, "concludes")
-		n = tri.print(tc, v, &text[0], size_of(text)) if v != nil else 0
-		if n >= 3 {
-			text[n - 1] = 0
-			rule.concludes = world_intern(self.world, cstring(&text[1]))
+		if finding, ok := kind_at(tc, rule.node, "concludes"); ok {
+			rule.concludes = world_intern(self.world, tri.type_name(tc, finding))
 		}
 		v = tri.at(tc, rule.node, "mastery")
 		rule.mastery = lo if v != nil && tri.node_interval(v, &lo, &hi) != 0 && lo == hi else 0
@@ -2015,10 +2011,11 @@ know_rules :: proc(self: ^Knowledge) -> []Read_Rule {
 				p.n    = lo
 			} else if v = tri.at(tc, premise, "near"); v != nil && tri.print(tc, v, &text[0], size_of(text)) > 2 {
 				p.kind = .Near
-			} else if v = tri.at(tc, premise, "sighted"); v != nil && tri.print(tc, v, &text[0], size_of(text)) > 2 {
+			} else if kind, ok := kind_at(tc, premise, "sighted"); ok {
 				p.kind = .Sighted
+				p.text = world_intern(self.world, tri.type_name(tc, kind))
 			}
-			if p.kind == .Sign || p.kind == .Formerly || p.kind == .Unworn || p.kind == .Near || p.kind == .Sighted {
+			if p.kind == .Sign || p.kind == .Formerly || p.kind == .Unworn || p.kind == .Near {
 				text[len(k1_buf(text[:])) - 1] = 0
 				p.text = world_intern(self.world, cstring(&text[1]))
 			}

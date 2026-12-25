@@ -39,14 +39,14 @@ package tanning
 // A tan pit: where hides lie in the tan.
 #TanPit: #Container & {}
 
-tan_pit_seen: #Seen & { kindOf: "#TanPit" } @family(seen)
+tan_pit_seen: #Seen & { kindOf: #TanPit } @family(seen)
 
 tan_pit: #TanPit & { material: "oak", mass: 60kg, capacity: 30 }
 
 // Leather, by the piece: a stack, so pieces of a kind put by are one.
 #Leather: #Stack & {}
 
-leather_seen: #Seen & { kindOf: "#Leather" } @family(seen)
+leather_seen: #Seen & { kindOf: #Leather } @family(seen)
 
 // What each is sewn into (leatherwork/): a piece of deer leather a
 // backpack, two of hare leather a pouch.

@@ -221,13 +221,8 @@ seen_kinds_load :: proc(content: ^tri.Content) -> [dynamic]Seen_Kind {
 	family := tri.family_index(content, "seen")
 	for i: uint = 0; family != nil && i < tri.index_count(family); i += 1 {
 		node := tri.pattern(content, cstring(tri.index_tag(family, i)))
-		buf: [128]u8
-		v := tri.at(content, node, "kindOf") if node != nil else nil
-		n := tri.print(content, v, &buf[0], size_of(buf)) if v != nil else 0
-		if n < 3 do continue
-		buf[n - 1] = 0
-		t := tri.type_named(content, cstring(&buf[1]))
-		if t == tri.Type(0xFFFFFFFF) do continue
+		t, ok := kind_at(content, node, "kindOf")
+		if !ok do continue
 		order := COMPONENT_COUNT + int(i)
 		for k in 0 ..< COMPONENT_COUNT do if tri.type_named(content, COMPONENTS[k].type) == t do order = k
 		append(&kinds, Seen_Kind{t, tri.type_name(content, t), order})

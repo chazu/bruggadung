@@ -92,7 +92,10 @@ let worn_through = 60
     detached:  *false | true                   @field(content, saved, proposable, inspect)
 }
 
-part_seen: #Seen & { kindOf: "#Part" } @family(seen)
+part_seen: #Seen & { kindOf: #Part } @family(seen)
+
+// The effects in code that operations here name (actions.tri).
+#Effect: "reveal" | "replace" | "service" | "cut" | "shape"
 
 // Open an assembly in reach a level further, with a wrench in hand.
 open_up: #Operation & {
@@ -194,7 +197,7 @@ ownership_covers: #Coverage & { claimKind: "ownership", viaPartOf: true } @famil
 wearing_part: #Rule & {
     premises:  [#Wearing & { wearing: 20 }]
     mastery:   0
-    concludes: "#Worn"
+    concludes: #Worn
     weight:    10
 } @family(rules)
 
@@ -209,7 +212,7 @@ wearing_part: #Rule & {
 service_worn: #Goal & {
     title:  "service the worn part"
     done:   #Did & { did: "service_part" }
-    arises: { finding: "#Worn", slot: "worn", lapse: 1h, of: #Part }
+    arises: { finding: #Worn, slot: "worn", lapse: 1h, of: #Part }
     worth:  [#Flat & { value: -10 }, #Trait & { trait: "diligent", per: 4 }]
 } @family(goals)
 

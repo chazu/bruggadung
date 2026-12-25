@@ -1511,6 +1511,17 @@ latent_role :: proc(content: ^tri.Content, schema: ^tri.Node, role: cstring) -> 
 }
 
 
+/* The kind of thing a field names (`kindOf: #Food`, `concludes: #Danger`):
+ * its type; false where it says none, or something that is no named type. */
+kind_at :: proc(content: ^tri.Content, node: ^tri.Node, path: cstring) -> (kind: tri.Type, ok: bool) {
+	at := tri.at(content, node, path) if node != nil else nil
+	if at == nil do return tri.Type(0xFFFFFFFF), false
+	kind  = tri.node_type(at)
+	name := string(tri.type_name(content, kind))
+	return kind, strings.contains(name, "#") && !strings.contains_any(name, "[ &")
+}
+
+
 int_feature :: proc(content: ^tri.Content, node: ^tri.Node, path: cstring, otherwise: i64) -> i64 {
 	lo: i64
 	hi: i64

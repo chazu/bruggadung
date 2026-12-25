@@ -30,6 +30,9 @@ corpse: #Body & { material: "flesh", mass: 1kg }
 // Harmed: who struck.
 #Harming: #Frame & { attacker: #Agent }
 
+// The effect in code that an operation here names (actions.tri).
+#Effect: "hit"
+
 // Hit someone in reach (AGENCY.md §13): a blow, an injury of 15 to its
 // body, which it feels, and knows who dealt.
 hit: #Operation & {
@@ -49,7 +52,7 @@ hit: #Operation & {
 hit_back: #Goal & {
     title:  "hit back"
     done:   #Did & { did: "hit" }
-    arises: { finding: "#Struck", slot: "attacker", lapse: 10s, of: #Agent }
+    arises: { finding: #Struck, slot: "attacker", lapse: 10s, of: #Agent }
     worth:  [#Flat & { value: -10 }, #Trait & { trait: "temper", per: 4 }, #Trait & { trait: "gentle", per: -1, veto: true }]
 } @family(goals)
 
@@ -64,7 +67,7 @@ strike_back: #Method & {
 get_clear: #Goal & {
     title:  "get clear"
     done:   #Did & { did: "flee" }
-    arises: { finding: "#Struck", slot: "attacker", lapse: 10s, of: #Agent }
+    arises: { finding: #Struck, slot: "attacker", lapse: 10s, of: #Agent }
     worth:  [#Trait & { trait: "injury", per: 5 }, #Trait & { trait: "temper", per: -4 }]
 } @family(goals)
 

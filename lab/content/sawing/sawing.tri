@@ -18,7 +18,7 @@ package sawing
 // For ACTIONS.md §5's partial effects: a log, how far it is sawn through
 // (percent), and a saw. A log is of so many lengths: one, unless it is a
 // trunk (firewood/), which is cut a length at a time.
-#Log: #Body & {
+#Log: #SetDown & {
     @component(Log)
     sawn:     *0 | int & >=0 & <=100               @field(content, saved, proposable, inspect, perceive(sight))
     lengths:  *1 | int & >=1 & <=20                @field(content, saved, proposable, inspect, perceive(sight))
@@ -28,14 +28,14 @@ package sawing
     finish:   *0 | int & >=0 & <=100               @field(content, saved, proposable, inspect, perceive(sight))
 }
 
-log_seen: #Seen & { kindOf: "#Log" } @family(seen)
+log_seen: #Seen & { kindOf: #Log } @family(seen)
 
 #HandSaw: #Body & {
     @component(HandSaw)
     sharpness: *60 | int & >=0 & <=100         @field(content, saved, proposable, inspect, perceive(sight))
 }
 
-hand_saw_seen: #Seen & { kindOf: "#HandSaw" } @family(seen)
+hand_saw_seen: #Seen & { kindOf: #HandSaw } @family(seen)
 
 log:      #Log & { material: "oak", mass: 20kg }
 hand_saw: #HandSaw & { material: "steel", mass: 700g }

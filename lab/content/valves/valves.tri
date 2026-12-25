@@ -27,15 +27,15 @@ package valves
     sleeve:   *false | true                  @field(content, saved, inspect, perceive(sight))
 }
 
-lever_seen: #Seen & { kindOf: "#Lever" } @family(seen)
+lever_seen: #Seen & { kindOf: #Lever } @family(seen)
 
 #Wrench: #Body & #Lever & #Turner & {}
 
-wrench_seen: #Seen & { kindOf: "#Wrench" } @family(seen)
+wrench_seen: #Seen & { kindOf: #Wrench } @family(seen)
 
 #Pipe: #Body & #Lever & {}
 
-pipe_seen: #Seen & { kindOf: "#Pipe" } @family(seen)
+pipe_seen: #Seen & { kindOf: #Pipe } @family(seen)
 
 // A valve: the turn its rating says, what (hidden) it takes to break it
 // free, and whether it has turned.
@@ -46,7 +46,10 @@ pipe_seen: #Seen & { kindOf: "#Pipe" } @family(seen)
     turned:    *false | true                 @field(content, saved, proposable, inspect, perceive(sight))
 }
 
-valve_seen: #Seen & { kindOf: "#Valve" } @family(seen)
+valve_seen: #Seen & { kindOf: #Valve } @family(seen)
+
+// The effects in code that operations here name (actions.tri).
+#Effect: "rotate" | "strike"
 
 // Turn a valve (ACTIONS.md Scenario 1): with the best chain of what the
 // actor can reach (taking up what it doesn't hold, a take_up's time each,

@@ -28,7 +28,7 @@
 // What things are made of, and the colours they come in: hierarchies, so a
 // memory loses detail along them (KNOWLEDGE.md §12): an oak chest is
 // remembered as wooden, then as made of something.
-#Material: "metal" | "wood" | "flesh" | "paper" | "food" | "cloth" | "rubber" | "stone" | "leather" | "earth" | "plant" | "rot" | "water"
+#Material: "metal" | "wood" | "flesh" | "paper" | "food" | "cloth" | "rubber" | "stone" | "leather" | "earth" | "plant" | "water"
 "metal":   "iron" | "brass" | "steel"
 "wood":    "oak" | "birch"
 "plant":   "grain" | "turnip" | "wicker"
@@ -55,25 +55,24 @@
 // beside its kind.
 #Looks: { look: text }
 
-// Something said of a kind: `kindOf`, the kind, a type ("#Bed") or, where
-// it says so, a blueprint ("scarecrow").
-#OfKind: { kindOf: text }
+// Something said of a kind: `kindOf`, the kind, a type (#Bed).
+#OfKind: { kindOf: _ }
 
-// What things of a kind look like: `kindOf`, the kind, a type ("#Bed") or a
-// blueprint ("scarecrow"). A thing looks as the most specific kind it is
+// What things of a kind look like: of `kindOf`, a type (#Bed), or of what a
+// blueprint makes (`ofBlueprint`, by its name: "scarecrow"). A thing looks as the most specific kind it is
 // with a look: its blueprint, then its blueprint's type, then that type's
 // parents, in turn (a look can't be a field refined down the types: two
 // defaults conflict). A thing several kinds at once (a cistern, an assembly
 // and a water store) looks as the one whose look `prevails` most; on a tie,
 // the first.
-#Look: #Looks & #OfKind & { prevails: *0 | int }
+#Look: #Looks & #OfKind & { ofBlueprint: text, prevails: *0 | int }
 
-thing_look:     #Look & { kindOf: "#Thing", look: "thing", prevails: -2 } @family(looks)
-body_look:      #Look & { kindOf: "#Body", look: "body", prevails: -1 } @family(looks)
-agent_look:     #Look & { kindOf: "#Agent", look: "agent", prevails: 3 } @family(looks)
-stack_look:     #Look & { kindOf: "#Stack", look: "stack" } @family(looks)
-container_look: #Look & { kindOf: "#Container", look: "container" } @family(looks)
-assembly_look:  #Look & { kindOf: "#Assembly", look: "assembly", prevails: 2 } @family(looks)
+thing_look:     #Look & { kindOf: #Thing, look: "thing", prevails: -2 } @family(looks)
+body_look:      #Look & { kindOf: #Body, look: "body", prevails: -1 } @family(looks)
+agent_look:     #Look & { kindOf: #Agent, look: "agent", prevails: 3 } @family(looks)
+stack_look:     #Look & { kindOf: #Stack, look: "stack" } @family(looks)
+container_look: #Look & { kindOf: #Container, look: "container" } @family(looks)
+assembly_look:  #Look & { kindOf: #Assembly, look: "assembly", prevails: 2 } @family(looks)
 
 // Where a physical thing is: the location relation, as a description.
 // What is in something held is `carriedBy` its holder (derived, not
@@ -103,7 +102,7 @@ assembly_look:  #Look & { kindOf: "#Assembly", look: "assembly", prevails: 2 } @
     toolMarks: *0 | int & >=0 & <=100  @field(saved, proposable, inspect, perceive(sight))
 }
 
-body_seen: #Seen & { kindOf: "#Body" } @family(seen)
+body_seen: #Seen & { kindOf: #Body } @family(seen)
 
 // A thing that covers ground: `east` tiles east and `south` tiles south
 // from the tile it is placed on (its north-west corner), as a plot does
@@ -125,7 +124,7 @@ body_seen: #Seen & { kindOf: "#Body" } @family(seen)
     mass:     $u * $n
 }
 
-stack_seen: #Seen & { kindOf: "#Stack" } @family(seen)
+stack_seen: #Seen & { kindOf: #Stack } @family(seen)
 
 // Something that acts, with hands to hold things in, a coat to know it by
 // at a glance, and room in its memory for so many observations
@@ -182,7 +181,7 @@ stack_seen: #Seen & { kindOf: "#Stack" } @family(seen)
     numbness:      *0 | int & >=0 & <=100           @field(content, saved, proposable, inspect)
 }
 
-agent_seen: #Seen & { kindOf: "#Agent" } @family(seen)
+agent_seen: #Seen & { kindOf: #Agent } @family(seen)
 
 // Something entities can be put in.
 #Container: #Body & {
@@ -190,7 +189,7 @@ agent_seen: #Seen & { kindOf: "#Agent" } @family(seen)
     capacity: int & >=1 & <=1000 @field(content, saved, inspect, perceive(sight))
 }
 
-container_seen: #Seen & { kindOf: "#Container" } @family(seen)
+container_seen: #Seen & { kindOf: #Container } @family(seen)
 
 // Something with parts installed in it.
 #Assembly: #Body & {
@@ -198,7 +197,7 @@ container_seen: #Seen & { kindOf: "#Container" } @family(seen)
     slots: int & >=1 & <=64 @field(content, saved, inspect, perceive(sight))
 }
 
-assembly_seen: #Seen & { kindOf: "#Assembly" } @family(seen)
+assembly_seen: #Seen & { kindOf: #Assembly } @family(seen)
 
 #ClaimKind: "ownership" | "custody" | "reservation" | "keeping"
 

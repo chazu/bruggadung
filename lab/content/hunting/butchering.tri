@@ -39,15 +39,15 @@ package hunting
     becomes:  "carrion"
 }
 
-carcass_seen: #Seen & { kindOf: "#Carcass" } @family(seen)
-carcass_look: #Look & { kindOf: "#Carcass", look: "carcass" } @family(looks)
+carcass_seen: #Seen & { kindOf: #Carcass } @family(seen)
+carcass_look: #Look & { kindOf: #Carcass, look: "carcass" } @family(looks)
 
 deer_carcass: #Carcass & { material: "flesh", mass: 60kg, yields: "venison", cuts: 40, hide: "deer_hide" }
 hare_carcass: #Carcass & { material: "flesh", mass: 3kg, yields: "hare_meat", cuts: 3, hide: "hare_pelt" }
 
 // A carcass gone off: rot, as spoiled food is; its mass is the carcass's.
 carrion:      #Spoiled & { material: "rot", mass: 1g }
-carrion_look: #Look & { kindOf: "carrion", look: "carcass.carrion" } @family(looks)
+carrion_look: #Look & { ofBlueprint: "carrion", look: "carcass.carrion" } @family(looks)
 
 // Meat, raw: a cut is a portion, as grain's is (cooking/). It keeps three
 // days in a cool larder, then spoils (perishing/).
@@ -57,7 +57,7 @@ hare_meat: #Stack & #Food & { material: "food", raw: true, nourishment: 20, cook
 // Hides: leather to be (tanning/). Something that becomes (perishing/'s
 // #Becoming), on two courses: left raw, a hide rots in five days; in a
 // tan pit, it is the leather its blueprint names in six.
-#Hide: #Body & #Becoming & {
+#Hide: #SetDown & #Becoming & {
     keepsFor:     5d
     becomes:      "rotten_hide"
     ending:       "rotted"
@@ -66,7 +66,7 @@ hare_meat: #Stack & #Food & { material: "food", raw: true, nourishment: 20, cook
     endingWithin: "tanned"
 }
 
-hide_seen: #Seen & { kindOf: "#Hide" } @family(seen)
+hide_seen: #Seen & { kindOf: #Hide } @family(seen)
 
 deer_hide: #Hide & { material: "leather", mass: 4kg, becomesWithin: "deer_leather" }
 hare_pelt: #Hide & { material: "leather", mass: 300g, becomesWithin: "hare_leather" }

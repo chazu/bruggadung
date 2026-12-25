@@ -37,7 +37,7 @@ package machines
     lift:   *0 | int & >=0 & <=100000    @field(content, saved, proposable, inspect)
 }
 
-pump_seen: #Seen & { kindOf: "#Pump" } @family(seen)
+pump_seen: #Seen & { kindOf: #Pump } @family(seen)
 
 // A shutoff cock on a line (ACTIONS.md Scenario 3): which line it serves
 // can't be seen; a diagram may say, rightly or not.
@@ -47,7 +47,7 @@ pump_seen: #Seen & { kindOf: "#Pump" } @family(seen)
     shut:   *false | true @field(content, saved, proposable, inspect, perceive(sight))
 }
 
-cock_seen: #Seen & { kindOf: "#Cock" } @family(seen)
+cock_seen: #Seen & { kindOf: #Cock } @family(seen)
 
 pump_handle:  #Part & { material: "iron", mass: 2kg }
 pump_cover:   #Part & { material: "iron", mass: 3kg }
@@ -137,6 +137,9 @@ header_tank: #Assembly & #WaterStore & { material: "oak", mass: 30kg, slots: 2, 
 // A well a pump draws from.
 well:        #Assembly & #WaterStore & { material: "stone", mass: 500kg, slots: 1, water: 10m3, waterCapacity: 10m3 }
 leak:        #Tap & { material: "brass", mass: 0g, capacity: 1, rate: 0, open: true }
+
+// The effect in code that an operation here names (actions.tri).
+#Effect: "work"
 
 // Work a pump in reach for an hour: it lifts water from the store it draws
 // from into its riser, at its flow, and is used an hour. What it can't draw,

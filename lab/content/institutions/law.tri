@@ -63,6 +63,9 @@ wood_law:  #Law & { forbids: "#Taking", wrong: "unauthorized", brings: "fine", w
 // on whom it arrests.
 custody: #Claim & { kind: "custody" }
 
+// The effects in code that operations here name (actions.tri).
+#Effect: "confiscate" | "arrest" | "flee"
+
 // Sanctions are operations an office gives its holders (decision 7), chosen
 // like any other. Confiscate: take a thing out of someone's hand into one's
 // own, in the watch's custody.
@@ -126,7 +129,7 @@ flee: #Operation & {
 report_wrong: #Goal & {
     title:  "report the theft"
     done:   #Did & { did: "say" }
-    arises: { finding: "#Taken", slot: "loot", lapse: 1h, of: #Body, exempt: "watch" }
+    arises: { finding: #Taken, slot: "loot", lapse: 1h, of: #Body, exempt: "watch" }
     worth:  [#Flat & { value: 15 }, #Loyal & { loyal: "loot", per: 3 }]
 } @family(goals)
 
@@ -150,7 +153,7 @@ tell_the_watch: #Method & {
 enforce: #Goal & {
     title:  "recover it and arrest the taker"
     done:   #Did & { did: "confiscate" }
-    arises: { finding: "#Taken", slot: "loot", lapse: 1h, of: #Body, duty: "watch" }
+    arises: { finding: #Taken, slot: "loot", lapse: 1h, of: #Body, duty: "watch" }
     worth:  [#Flat & { value: 30 }]
 } @family(goals)
 
@@ -172,7 +175,7 @@ take_it_back: #Method & {
 flee_arrest: #Goal & {
     title:  "get away"
     done:   #Did & { did: "flee" }
-    arises: { finding: "#Arrested", slot: "arrested", lapse: 60s, of: #Agent }
+    arises: { finding: #Arrested, slot: "arrested", lapse: 60s, of: #Agent }
     worth:  [#Flat & { value: 40 }, #Trait & { trait: "abiding", per: -8 }]
 } @family(goals)
 
@@ -191,7 +194,7 @@ run_off: #Method & {
 resist_arrest: #Goal & {
     title:  "resist"
     done:   #Did & { did: "hit" }
-    arises: { finding: "#Arrested", slot: "arrested", lapse: 60s, of: #Agent }
+    arises: { finding: #Arrested, slot: "arrested", lapse: 60s, of: #Agent }
     worth:  [#Flat & { value: 20 }, #Trait & { trait: "abiding", per: -8 }, #Trait & { trait: "temper", per: 4 },
              #Trait & { trait: "gentle", per: -1, veto: true }]
 } @family(goals)

@@ -56,7 +56,7 @@ package institutions
     fidelity:   *100 | int & >=0 & <=100       @field(content, saved, proposable, inspect)
 }
 
-copy_seen: #Seen & { kindOf: "#Copy" } @family(seen)
+copy_seen: #Seen & { kindOf: #Copy } @family(seen)
 
 // A seal: what it presses, and whose seal it is.
 #Stamp: #Body & {
@@ -65,7 +65,7 @@ copy_seen: #Seen & { kindOf: "#Copy" } @family(seen)
     sealOf:  text                              @field(saved, proposable, inspect, perceive(sight))
 }
 
-stamp_seen: #Seen & { kindOf: "#Stamp" } @family(seen)
+stamp_seen: #Seen & { kindOf: #Stamp } @family(seen)
 
 // Who writes, and in what hand.
 #Scribe: {
@@ -83,7 +83,7 @@ stamp_seen: #Seen & { kindOf: "#Stamp" } @family(seen)
     badge:  text                               @field(content, saved, proposable, inspect, perceive(sight))
 }
 
-office_holder_seen: #Seen & { kindOf: "#OfficeHolder" } @family(seen)
+office_holder_seen: #Seen & { kindOf: #OfficeHolder } @family(seen)
 
 // Someone with two hands to work with.
 let person = #Hungry & { material: "flesh", hands: 2 }
@@ -101,6 +101,9 @@ authorization:  #Authorization & {}
 paper_copy:     #Copy & { material: "paper", mass: 5g }
 ledger:         #Copy & { material: "paper", mass: 2kg }
 stamp:          #Stamp & { material: "oak", mass: 150g }
+
+// The effects in code that operations here name (actions.tri).
+#Effect: "issue" | "copy"
 
 // Issue a permit (the office's procedure, COMPONENTS.md Scenario 2): an
 // office holder, its office's seal in hand, grants someone in reach entry
@@ -135,6 +138,6 @@ copy_out: #Operation & {
 forged_seal: #Rule & {
     premises:  [#Misprinted & { misprinted: true }]
     mastery:   0
-    concludes: "#Forged"
+    concludes: #Forged
     weight:    20
 } @family(rules)

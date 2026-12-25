@@ -65,6 +65,14 @@ with. It applies to all content, and to every agent and person adding to it.
      (`#Agent: { hires: ... }` in work/); adding to another topic's type
      names it qualified (`hunger.#Food: { raw: ... }` in cooking/). Either
      way the fields added are the topic's.
+   - A vocabulary is open the same way: a topic adds its own effect, skill,
+     order or material beside what uses it (`#Skill: "stalking"` in
+     hunting/), and the root's enumeration keeps only what the root's own
+     declarations use.
+   - A kind is written as a type (`kindOf: #Food`, `concludes: #Danger`),
+     which the checker knows, never as its name in text. What another
+     topic's things may be is a trait they take on (carrying/'s
+     `#SetDown`), not a list of them.
    - The root's files declare no package: they are the vocabulary.
    - Declaration order still never matters (§3), and moving a declaration
      into a package renumbers nothing. A `let` is the file's own, so a file

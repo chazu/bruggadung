@@ -2236,7 +2236,6 @@ know_lost :: proc(self: ^Knowledge, store: ^Knowledge_Store, r: ^Referent, news:
  * seeing them, as ever. */
 @(private)
 know_common :: proc(self: ^Knowledge, store: ^Knowledge_Store, agent: Entity_ID, now: i64, news: ^[dynamic]string) {
-	text: [128]u8
 	lo, hi: i64
 
 	tc     := world_tri(self.world)
@@ -2244,13 +2243,9 @@ know_common :: proc(self: ^Knowledge, store: ^Knowledge_Store, agent: Entity_ID,
 	view   := view_of(agent, self.world)
 	for i: uint = 0; family != nil && i < tri.index_count(family); i += 1 {
 		node := tri.pattern(tc, cstring(tri.index_tag(family, i)))
-		v    := tri.at(tc, node, "whose")
-		n    := tri.print(tc, v, &text[0], size_of(text)) if v != nil else 0
-		if n < 3 do continue
-		text[n - 1] = 0
-		of := tri.type_named(tc, cstring(&text[1]))
-		v = tri.at(tc, node, "around")
-		if of == 0 || v == nil || tri.node_interval(v, &lo, &hi) == 0 || lo != hi do continue
+		of, ok := kind_at(tc, node, "whose")
+		v      := tri.at(tc, node, "around")
+		if !ok || v == nil || tri.node_interval(v, &lo, &hi) == 0 || lo != hi do continue
 		/* its own, on a tile: where it reckons from */
 		mine := Location{}
 		for e in know_owned_by(self.world, agent) {

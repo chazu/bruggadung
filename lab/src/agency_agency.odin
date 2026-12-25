@@ -388,6 +388,16 @@ text_at :: proc(tc: ^tri.Content, node: ^tri.Node, path: cstring, buf: []u8) -> 
 }
 
 
+/* The kind of act a consideration weighs the law on (`act: #Taking`), by name,
+ * as a law names what it forbids. */
+@(private = "file")
+act_at :: proc(tc: ^tri.Content, node: ^tri.Node, buf: []u8) -> bool {
+	kind, ok := kind_at(tc, node, "act")
+	if ok do put(buf, string(tri.type_name(tc, kind)))
+	return ok
+}
+
+
 /* The texts of the list at `path`, in order, as many as `max_`. More is a
  * fault, named by `cap`, unless `cap` is "": the caller wants the first
  * ones only. */
@@ -3525,7 +3535,6 @@ agency_awaits :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store) ->
  * their own. */
 @(private = "file")
 agency_suspicion :: proc(self: ^Agency, consideration: ^tri.Node, place: u32, store: ^Knowledge_Store) -> i32 {
-	text: [64]u8
 
 	tc      := world_tri(self.world)
 	suspect := tri.at(tc, consideration, "suspect")
@@ -3542,10 +3551,10 @@ agency_suspicion :: proc(self: ^Agency, consideration: ^tri.Node, place: u32, st
 	}
 	tri.arena_free(arena)
 	evidence: i32 = 0
-	if text_at(tc, consideration, "evidence", text[:]) {
+	if evidently, ok := kind_at(tc, consideration, "evidence"); ok {
 		for i: uint = 0; i < knowledge_store_finding_count(store); i += 1 {
 			f := knowledge_store_finding_at(store, i)
-			if f.about == place && string(f.kind) == str(text[:]) && f.credence > evidence do evidence = f.credence
+			if f.about == place && f.kind == tri.type_name(tc, evidently) && f.credence > evidence do evidence = f.credence
 		}
 	}
 	return best + evidence
@@ -3657,7 +3666,7 @@ agency_sum :: proc(self: ^Agency, instance: cstring, path: cstring, b: [^]Slot_B
 				v = i32(i64(knowledge_store_loyalty_to(store, who)) * int_at(tc, c, "per", 0) / 10) if who != 0 else 0
 			}
 			append(parts, fmt.tprintf("loyal %+d", v))
-		} else if text_at(tc, c, "exposing", slot[:]) && text_at(tc, c, "act", act[:]) {
+		} else if text_at(tc, c, "exposing", slot[:]) && act_at(tc, c, act[:]) {
 			/* what the truth would expose (AGENCY.md decision 11): holding what
 			 * it believes another's, the law it knows against taking it */
 			thing := bound(b, n, str(slot[:]))
@@ -3686,7 +3695,7 @@ agency_sum :: proc(self: ^Agency, instance: cstring, path: cstring, b: [^]Slot_B
 		} else if text_at(tc, c, "watched", slot[:]) {
 			v = -i32(int_at(tc, c, "penalty", 0)) if agency_watched(self, bound(b, n, str(slot[:])), store) else 0
 			append(parts, fmt.tprintf("%s %+d", "watched" if v != 0 else "unwatched", v))
-		} else if text_at(tc, c, "unlawful", slot[:]) && text_at(tc, c, "act", act[:]) {
+		} else if text_at(tc, c, "unlawful", slot[:]) && act_at(tc, c, act[:]) {
 			/* a law it knows against the act, on what it believes is another's
 			 * (INSTITUTIONS.md decision 5): what the law weighs, if it believes
 			 * itself seen; unseen, nothing */
@@ -3846,7 +3855,9 @@ agency_weigh :: proc(self: ^Agency, m: ^Motivation, store: ^Knowledge_Store, bus
 		pattern := tri.pattern(tc, goal)
 		held    := tri.at(tc, pattern, "arises.held")
 		byHeld  := held != nil && tri.node_type(held) == tri.type_named(tc, "true")
-		if (!byHeld && !text_at(tc, pattern, "arises.finding", finding[:])) || !text_at(tc, pattern, "arises.slot", slot[:]) {
+		found, isFound := kind_at(tc, pattern, "arises.finding")
+		if isFound do put(finding[:], string(tri.type_name(tc, found)))
+		if (!byHeld && !isFound) || !text_at(tc, pattern, "arises.slot", slot[:]) {
 			continue
 		}
 		/* an office's duty: only for one who holds it, which it knows */

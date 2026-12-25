@@ -57,13 +57,13 @@ package carrying
     worn: *false | true @field(content, saved, inspect, perceive(sight))
 }
 
-pack_seen: #Seen & { kindOf: "#Pack" } @family(seen)
+pack_seen: #Seen & { kindOf: #Pack } @family(seen)
 
 backpack: #Pack & { material: "leather", mass: 1kg, capacity: 6, load: 25kg, worn: true }
 basket:   #Pack & { material: "wicker", mass: 500g, capacity: 4, load: 8kg }
 
-backpack_look: #Look & { kindOf: "backpack", look: "pack.back" } @family(looks)
-basket_look:   #Look & { kindOf: "basket", look: "pack.basket" } @family(looks)
+backpack_look: #Look & { ofBlueprint: "backpack", look: "pack.back" } @family(looks)
+basket_look:   #Look & { ofBlueprint: "basket", look: "pack.basket" } @family(looks)
 
 // What a walker carries without slowing (`light`), and how much more halves
 // its pace (`slows`): a third at twice that, and so on.
@@ -147,9 +147,14 @@ put_back: #Operation & {
 // `home`), and its woodpile.
 #Carrying: #Handling & { home: #Body, woodpile: #Body }
 
+// A thing its holder may set down to free a hand (a hide, a log, a tool):
+// a trait its own topic gives it. Goods, which are stacks of a unit, are
+// told by what they are, below.
+#SetDown: #Body & {}
+
 // What may be put down to free a hand: goods (a stack of food, seed or
-// firewood), a hide, a log, a tool. Never coins, nor a meal, nor a pack.
-let burdens = #Food & #Stack | #Seed & #Stack | #Stack & { unit: "firewood" } | #Hide | #Log | #Axe | #Bow
+// firewood), and what may be set down. Never coins, nor a meal, nor a pack.
+let burdens = #Food & #Stack | #Seed & #Stack | #Stack & { unit: "firewood" } | #SetDown
 
 // A hand free: what it carries put down.
 hand_free: #Goal & {
