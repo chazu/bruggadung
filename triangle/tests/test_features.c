@@ -368,6 +368,17 @@ void test_generalize_numbers(void)
     CHECK_STR(printed(c, tri_at(c, tri_generalize(c, p, "weight", 1, a), "weight")), "mass");
     CHECK_STR(printed(c, tri_at(c, tri_generalize(c, p, "name", 1, a), "name")), "text");
     CHECK_STR(printed(c, tri_at(c, tri_generalize(c, p, "height", 0, a), "height")), "1800mm");
+    /* a step declared on any supertype holds, whichever is written first; the
+     * most specific supertype's before a more general one's (defect 3) */
+    tri_content_free(c);
+    c = load1_ok("#Thing: { w: mass }\n#Sized: { size: length @widen(1mm) }\n#Rough: #Sized & { size: length @widen(5mm) }\n"
+                 "#A: #Sized & #Thing & {}\n#B: #Thing & #Sized & {}\n#C: #Thing & #Sized & #Rough & {}\n");
+    for (const char *const *v = (const char *const[]) { "#A", "#B", "#C", NULL }; *v; v++) {
+        char text[64];
+        snprintf(text, sizeof text, "%s & { size: 20mm }", *v);
+        CHECK_STR(printed(c, tri_at(c, tri_generalize(c, tri_value(c, text, a, NULL, 0), "size", 1, a), "size")),
+                  strcmp(*v, "#C") ? ">=19mm & <=21mm" : ">=15mm & <=25mm");
+    }
     /* the root generalises along its primary parents */
     tri_content_free(c);
     c = load1_ok("#Thing: { w: mass }\n#Coat: #Thing & { colour: text }\n#WoolCoat: #Coat & { grade: int }\n");
@@ -1661,6 +1672,12 @@ void test_package_additions(void)
             if (!strcmp(f, "cooks")) plain++;
         }
     CHECK(raw == 1 && cooks == 2 && plain == 0);
+    /* each keeps its flags, though the labels are alike (defect 4) */
+    for (size_t i = 0; i < tri_component_count(c); i++)
+        for (size_t j = 0; j < tri_component_field_count(c, i); j++) {
+            const char *flags = NULL, *f = tri_component_field(c, i, j, &flags);
+            if (strstr(f, ".cooks")) CHECK(flags && !strcmp(flags, "content"));
+        }
     /* generated, each package's is a field of its own */
     char buf[16384];
     tri_component_header(c, "BG", buf, sizeof buf);

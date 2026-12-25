@@ -222,6 +222,19 @@ Sym sym_intern(SymTable *t, const char *s, size_t len)
     return copy;
 }
 
+/* The symbol, or NULL if nothing has interned it: what a lookup asks with, so
+ * that asking after names the content doesn't have leaves no trace of them. */
+Sym sym_find(const SymTable *t, const char *s, size_t len)
+{
+    if (!t->cap) return NULL;
+    size_t j = str_hash(s, len) & (t->cap - 1);
+    while (t->slots[j]) {
+        if (strlen(t->slots[j]) == len && memcmp(t->slots[j], s, len) == 0) return t->slots[j];
+        j = (j + 1) & (t->cap - 1);
+    }
+    return NULL;
+}
+
 void sym_free(SymTable *t)
 {
     for (size_t i = 0; i < t->cap; i++) free((void *) t->slots[i]);
@@ -365,6 +378,11 @@ void diag(Content *c, bool error, Loc loc, const char *fmt, ...)
     Diag d = { error, b.s, loc };
     VEC_PUSH(c->diags, d);
     if (error) c->nerrors++;
+}
+
+Sym known(const Content *c, const char *s)
+{
+    return sym_find(&c->syms, s, strlen(s));
 }
 
 Sym intern(Content *c, const char *s)

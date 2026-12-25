@@ -38,6 +38,7 @@ void buf_free(Buf *b);
 
 typedef struct { Sym *slots; size_t cap, count; } SymTable;
 Sym  sym_intern(SymTable *t, const char *s, size_t len);
+Sym  sym_find(const SymTable *t, const char *s, size_t len);   /* NULL if never interned */
 void sym_free(SymTable *t);
 
 /* Open-addressing map from uint64 keys to uint64 values. Lookup only: it is
@@ -492,6 +493,7 @@ void string_decode(const char *quoted, Buf *out);
 
 void diag(Content *c, bool error, Loc loc, const char *fmt, ...) __attribute__((format(printf, 4, 5)));
 Sym  intern(Content *c, const char *s);
+Sym known(const Content *c, const char *s);     /* the symbol if there is one, else NULL: for lookups */
 
 /* types.c */
 bool     types_build(Content *c);
@@ -503,6 +505,7 @@ uint32_t feat_lookup(const Content *c, Sym name);         /* TRI_BOTTOM if none 
  * against, or TRI_BOTTOM), the package's own, the root's, or the only one.
  * TRI_BOTTOM if none; *ambiguous is set if that leaves several. */
 uint32_t feat_resolve(const Content *c, Sym label, uint32_t ctx, Sym pkg, bool *ambiguous);
+uint32_t feat_declared(const Content *c, Sym label, uint32_t t, Sym pkg);   /* by a declaration of type t */
 /* A component's field, as generated code names it: its label, unless its type
  * has another field of that label (two packages added one): then pkg.label. */
 Sym      component_field_name(const Content *c, uint32_t f);

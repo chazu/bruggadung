@@ -2238,7 +2238,7 @@ static size_t draw_weighted(uint64_t *s, const uint64_t *w, size_t n)
 static uint32_t inst_index(Content *c, const char *name)
 {
     uint64_t v;
-    if (u64map_get(&c->instidx, (uint64_t) (uintptr_t) intern(c, name), &v)) return (uint32_t) v - 1;
+    if (u64map_get(&c->instidx, (uint64_t) (uintptr_t) known(c, name), &v)) return (uint32_t) v - 1;
     return TRI_BOTTOM;
 }
 
@@ -2768,6 +2768,19 @@ size_t tri_inspect(TriContent *c, const char *instance, char *buf, size_t len)
 /* Matching against an instance with variants: entailed if some variant is,
  * incompatible if every variant is, otherwise unknown. Returns the variant
  * that decided (or the first unknown one) in *which. */
+/* Adds a match's residuals to a list, each once; those past its room are counted. */
+static void merge_residuals(char (*list)[128], size_t *n, size_t *omitted, const TriMatchResult *from)
+{
+    *omitted += from->nomitted;
+    for (size_t q = 0; q < from->nresidual; q++) {
+        bool dup = false;
+        for (size_t s = 0; s < *n && !dup; s++) dup = strcmp(list[s], from->residual[q]) == 0;
+        if (dup) continue;
+        if (*n == TRI_MAX_RESIDUAL) ++*omitted;
+        else memcpy(list[(*n)++], from->residual[q], sizeof from->residual[q]);
+    }
+}
+
 static TriMatch match_variants(Content *c, InstInfo *in, const TriNode *d, TriMatchResult *r, size_t *which)
 {
     TriMatchResult tmp, first_incompatible;
@@ -2780,11 +2793,7 @@ static TriMatch match_variants(Content *c, InstInfo *in, const TriNode *d, TriMa
         if (m == TRI_UNKNOWN) {
             if (!have_unknown) { *r = tmp; *which = k; have_unknown = true; }
             else
-                for (size_t q = 0; q < tmp.nresidual && r->nresidual < TRI_MAX_RESIDUAL; q++) {
-                    bool dup = false;
-                    for (size_t s = 0; s < r->nresidual && !dup; s++) dup = strcmp(r->residual[s], tmp.residual[q]) == 0;
-                    if (!dup) memcpy(r->residual[r->nresidual++], tmp.residual[q], sizeof tmp.residual[q]);
-                }
+                merge_residuals(r->residual, &r->nresidual, &r->nomitted, &tmp);
         } else if (k == 0 || !have_unknown) {
             if (k == 0) first_incompatible = tmp;
         }
@@ -2870,8 +2879,9 @@ const TriNode *tri_binding(TriContent *c, const char *instance, const char *tag,
     if (i == TRI_BOTTOM || !inst_pattern(c, i)) return NULL;
     Buf b = { 0 };
     buf_printf(&b, "%s%s", tag[0] == '$' || tag[0] == '.' ? "" : "$", tag);   /* a tag, or a reference */
-    Sym t = intern(c, b.s);
+    Sym t = known(c, b.s);
     buf_free(&b);
+    if (!t) return NULL;
     InstInfo *in = &c->insts.v[i];
     size_t which = 0;
     if (in->vars.n > 1) {
@@ -2964,9 +2974,9 @@ static TriNode *arc_lazy(Content *c, TriNode *n, uint32_t f)
     return v;
 }
 
-static void occ_walk(Content *c, TriNode *p, TriNode *d, U32Vec *path, OccVec *out, int depth)
+static void occ_walk(Content *c, TriNode *p, TriNode *d, U32Vec *path, OccVec *out, TriMatchResult *r, int depth)
 {
-    if (depth > 64) return;
+    if (depth > 64) { r->nomitted++; return; }
     Occ o = { p, d, { 0 } };
     for (size_t i = 0; i < path->n; i++) VEC_PUSH(o.path, path->v[i]);
     VEC_PUSH(*out, o);
@@ -2975,7 +2985,7 @@ static void occ_walk(Content *c, TriNode *p, TriNode *d, U32Vec *path, OccVec *o
         TriNode *dv = arc_lazy(c, d, p->arcs[i].feat);
         if (!dv) continue;
         VEC_PUSH(*path, p->arcs[i].feat);
-        occ_walk(c, p->arcs[i].val, dv, path, out, depth + 1);
+        occ_walk(c, p->arcs[i].val, dv, path, out, r, depth + 1);
         path->n--;
     }
 }
@@ -2990,11 +3000,16 @@ static bool below(Content *c, TriNode *x, TriNode *y)         /* x ⊑ y */
 
 static void add_residual(Content *c, TriMatchResult *r, const U32Vec *path)
 {
-    if (r->nresidual >= TRI_MAX_RESIDUAL) return;
     Buf b = { 0 };
     path_format(c, &b, path->v, path->n);
     for (size_t k = 0; k < r->nresidual; k++)
         if (strcmp(r->residual[k], b.s) == 0) { buf_free(&b); return; }
+    /* no room, or a path cut short, which might name another node: counted */
+    if (r->nresidual >= TRI_MAX_RESIDUAL || b.len >= sizeof r->residual[0]) {
+        r->nomitted++;
+        buf_free(&b);
+        return;
+    }
     snprintf(r->residual[r->nresidual++], sizeof r->residual[0], "%s", b.s);
     buf_free(&b);
 }
@@ -3003,7 +3018,7 @@ static void residuals(Content *c, TriNode *pattern, TriNode *desc, TriMatchResul
 {
     OccVec occ = { 0 };
     U32Vec path = { 0 };
-    occ_walk(c, pattern, desc, &path, &occ, 0);
+    occ_walk(c, pattern, desc, &path, &occ, r, 0);
     VEC_FREE(path);
     for (size_t i = 0; i < occ.n; i++) {
         Occ *o = &occ.v[i];
@@ -3068,11 +3083,7 @@ TriMasses tri_match_hypotheses(TriContent *c, const TriNode *pattern,
         case TRI_INCOMPATIBLE: m.incompatible += cred[i]; break;
         case TRI_UNKNOWN:
             m.unknown += cred[i];
-            for (size_t k = 0; k < r.nresidual && m.nresidual < TRI_MAX_RESIDUAL; k++) {
-                bool dup = false;
-                for (size_t q = 0; q < m.nresidual && !dup; q++) dup = strcmp(m.residual[q], r.residual[k]) == 0;
-                if (!dup) memcpy(m.residual[m.nresidual++], r.residual[k], sizeof r.residual[k]);
-            }
+            merge_residuals(m.residual, &m.nresidual, &m.nomitted, &r);
             break;
         }
     }
@@ -3091,6 +3102,7 @@ static void explain_tail(Content *c, Buf *b, const TriMatchResult *r)
     if (r->nresidual) {
         buf_puts(b, "residuals:");
         for (size_t k = 0; k < r->nresidual; k++) buf_printf(b, " %s", r->residual[k]);
+        if (r->nomitted) buf_printf(b, " (and %zu more)", r->nomitted);
         buf_putc(b, '\n');
     }
     if (r->result == TRI_INCOMPATIBLE)
@@ -3231,26 +3243,48 @@ static TriNode *gen_copy(Content *c, TriArena *a, TriNode *n, const GenTarget *g
 
 /* An attribute on the declaration of feature f, looked up from type t along
  * primary parents: the nearest declaration that has it. */
+/* A field's attribute as type u's own declarations write it, or NULL. */
+static const char *own_field_attr(Content *c, uint32_t u, uint32_t f, const char *name)
+{
+    TypeInfo *ui = &c->types.v[u];
+    const char *r = NULL;
+    for (size_t k = 0; k < ui->decls.n && !r; k++) {
+        XPtrVec cj = { 0 };
+        conjuncts(ui->decls.v[k]->value, &cj);
+        for (size_t j = 0; j < cj.n && !r; j++) {
+            if (cj.v[j]->k != X_STRUCT) continue;
+            for (int q = 0; q < cj.v[j]->u.st.n && !r; q++) {
+                const XField *fl = &cj.v[j]->u.st.fields[q];
+                if (label_names(c, fl->label, f) && feat_declared(c, fl->label, u, ui->decls.v[k]->pkg) == f)
+                    r = attr_args(fl->attrs, fl->nattrs, name);
+            }
+        }
+        VEC_FREE(cj);
+    }
+    return r;
+}
+
+/* The nearest of u and its supertypes that write the attribute: along each
+ * parent, the most specific one; of several that way, the most specific of
+ * them, and the first parent's of any left. */
+static const char *nearest_field_attr(Content *c, uint32_t u, uint32_t f, const char *name, uint32_t *who)
+{
+    *who = u;
+    const char *best = own_field_attr(c, u, f, name);
+    if (best || u == c->feats.v[f].intro) return best;
+    for (size_t p = 0; p < c->types.v[u].parents.n; p++) {
+        uint32_t up = c->types.v[u].parents.v[p], w;
+        if (!is_subtype(c, up, c->feats.v[f].intro)) continue;      /* it hasn't the field */
+        const char *r = nearest_field_attr(c, up, f, name, &w);
+        if (r && (!best || (w != *who && is_subtype(c, w, *who)))) { best = r; *who = w; }
+    }
+    return best;
+}
+
 const char *field_attr(Content *c, uint32_t t, uint32_t f, const char *name)
 {
-    for (uint32_t u = t; u != TRI_BOTTOM; u = c->types.v[u].parents.n ? c->types.v[u].parents.v[0] : TRI_BOTTOM) {
-        TypeInfo *ui = &c->types.v[u];
-        for (size_t k = 0; k < ui->decls.n; k++) {
-            XPtrVec cj = { 0 };
-            conjuncts(ui->decls.v[k]->value, &cj);
-            const char *r = NULL;
-            for (size_t j = 0; j < cj.n && !r; j++) {
-                if (cj.v[j]->k != X_STRUCT) continue;
-                for (int q = 0; q < cj.v[j]->u.st.n && !r; q++)
-                    if (label_names(c, cj.v[j]->u.st.fields[q].label, f))
-                        r = attr_args(cj.v[j]->u.st.fields[q].attrs, cj.v[j]->u.st.fields[q].nattrs, name);
-            }
-            VEC_FREE(cj);
-            if (r) return r;
-        }
-        if (u == c->top) break;
-    }
-    return NULL;
+    uint32_t who;
+    return nearest_field_attr(c, t, f, name, &who);
 }
 
 static int64_t sat_add(int64_t a, int64_t b)
@@ -4663,8 +4697,7 @@ size_t tri_type_count(const TriContent *c) { return c->types.n; }
 
 TriType tri_type_named(const TriContent *cc, const char *name)
 {
-    Content *c = (Content *) cc;
-    return type_lookup(c, intern(c, name));
+    return type_lookup(cc, known(cc, name));
 }
 
 const char *tri_type_name(const TriContent *c, TriType t)
@@ -4773,6 +4806,7 @@ void tri_content_stats(const TriContent *c, TriStats *s)
     s->instances = c->insts.n;
     s->spec_bytes = arena_bytes(c->spec);
     s->load_bytes = arena_bytes(c->load);
+    s->symbols = c->syms.count;
 }
 
 size_t tri_instance_count(const TriContent *c) { return c->insts.n; }

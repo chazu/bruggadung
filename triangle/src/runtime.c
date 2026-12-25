@@ -10,7 +10,7 @@
 
 const char *tri_doc(TriContent *c, const char *name)
 {
-    Sym s = intern(c, name);
+    Sym s = known(c, name);
     uint32_t t = type_lookup(c, s);
     if (t != TRI_BOTTOM) {
         for (size_t k = 0; k < c->types.v[t].decls.n; k++)
@@ -154,7 +154,7 @@ void family_record_failure(Content *c, uint32_t inst, const char *path)
 
 size_t tri_family_suggest_quickcheck(TriContent *c, const char *family, size_t k, char *buf, size_t len)
 {
-    Sym s = intern(c, family);
+    Sym s = known(c, family);
     Family *fam = NULL;
     for (size_t i = 0; i < c->families.n && !fam; i++) if (c->families.v[i].name == s) fam = &c->families.v[i];
     Buf b = { 0 };
@@ -162,7 +162,7 @@ size_t tri_family_suggest_quickcheck(TriContent *c, const char *family, size_t k
         /* the most frequent failure paths, ties by name; the root is always checked anyway */
         size_t n = fam->failpaths.n;
         Sym *order = malloc(sizeof(Sym) * (n ? n : 1));
-        memcpy(order, fam->failpaths.v, sizeof(Sym) * n);
+        if (n) memcpy(order, fam->failpaths.v, sizeof(Sym) * n);
         for (size_t i = 1; i < n; i++)
             for (size_t j = i; j > 0; j--) {
                 uint64_t ca = 0, cb = 0;
@@ -544,7 +544,7 @@ const char *tri_family_name(const TriContent *c, size_t i)
 
 TriIndex *tri_family_index(TriContent *c, const char *family)
 {
-    Sym s = intern(c, family);
+    Sym s = known(c, family);
     for (size_t i = 0; i < c->families.n; i++) if (c->families.v[i].name == s) return c->families.v[i].index;
     return NULL;
 }

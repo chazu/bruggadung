@@ -209,9 +209,9 @@ match_described :: proc(world: ^World, pattern: ^tri.Node, action: Action, descr
 	match = tri.match_instance(content, action.operation, description, &worked)
 	/* what it does is no requirement: a declared effect (`after`, `moves`,
 	 * `consumes`, `emits`, and `now`; a stage's too) is nothing for the actor to find out, and an
-	 * operation unknown only in that is entailed. A full list of residuals
-	 * may have dropped some (REVIEW.md §4.2 (8)): then it stays unknown. */
-	if match == .Unknown && worked.nresidual < tri.MAX_RESIDUAL {
+	 * operation unknown only in that is entailed. If some residuals
+	 * weren't listed, one of them may be a requirement: it stays unknown. */
+	if match == .Unknown && worked.nomitted == 0 {
 		kept: uint = 0
 		for i: uint = 0; i < worked.nresidual; i += 1 {
 			path := string(cstring(&worked.residual[i][0]))
