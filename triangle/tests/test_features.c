@@ -368,6 +368,17 @@ void test_generalize_numbers(void)
     CHECK_STR(printed(c, tri_at(c, tri_generalize(c, p, "weight", 1, a), "weight")), "mass");
     CHECK_STR(printed(c, tri_at(c, tri_generalize(c, p, "name", 1, a), "name")), "text");
     CHECK_STR(printed(c, tri_at(c, tri_generalize(c, p, "height", 0, a), "height")), "1800mm");
+    /* a step declared on any supertype holds, whichever is written first; the
+     * most specific supertype's before a more general one's (defect 3) */
+    tri_content_free(c);
+    c = load1_ok("#Thing: { w: mass }\n#Sized: { size: length @widen(1mm) }\n#Rough: #Sized & { size: length @widen(5mm) }\n"
+                 "#A: #Sized & #Thing & {}\n#B: #Thing & #Sized & {}\n#C: #Thing & #Sized & #Rough & {}\n");
+    for (const char *const *v = (const char *const[]) { "#A", "#B", "#C", NULL }; *v; v++) {
+        char text[64];
+        snprintf(text, sizeof text, "%s & { size: 20mm }", *v);
+        CHECK_STR(printed(c, tri_at(c, tri_generalize(c, tri_value(c, text, a, NULL, 0), "size", 1, a), "size")),
+                  strcmp(*v, "#C") ? ">=19mm & <=21mm" : ">=15mm & <=25mm");
+    }
     /* the root generalises along its primary parents */
     tri_content_free(c);
     c = load1_ok("#Thing: { w: mass }\n#Coat: #Thing & { colour: text }\n#WoolCoat: #Coat & { grade: int }\n");
@@ -1167,6 +1178,44 @@ void test_clause_prelude_from_tokens(void)
     tri_content_free(c);
 }
 
+/* @names(families): a text names an instance in one of the families, checked
+ * at load, where the source writes it. */
+void test_names_attribute(void)
+{
+    static const char types[] =
+        "#Goal: { worth: int }\n"
+        "#Step: { op: text @names(operations, goals) }\n"
+        "#Method: { goal: text @names(goals), steps: [...#Step], about: *\"\" | text @names(goals) }\n"
+        "eat: #Goal & { worth: 3 } @family(goals)\n"
+        "loose: #Goal & { worth: 3 }\n"
+        "take: #Goal & { worth: 1 } @family(operations)\n";
+    static const struct { const char *src; const char *diag; int line; } cases[] = {
+        { "good: #Method & { goal: \"eat\", about: \"\", steps: [{ op: \"take\" }, { op: \"eat\" }] }\n", NULL, 0 },
+        { "open: #Method & { goal: text }\n", NULL, 0 },
+        { "bad: #Method & {\n goal: \"eet\"\n}\n", "bad: goal: \"eet\" is in no family it names (@names(goals))", 2 },
+        { "bad: #Method & { goal: \"take\" }\n", "goal: \"take\" is in no family", 1 },
+        { "bad: #Method & { goal: \"loose\" }\n", "goal: \"loose\" is in no family", 1 },
+        { "bad: #Method & { goal: \"eat\", steps: [\n { op: \"take\" },\n { op: \"tkae\" }] }\n",
+          "op: \"tkae\" is in no family it names (@names(operations, goals))", 3 },
+        { "#M: #Method & { goal: \"eet\" }\nbad: #M & {}\n", "bad: goal: \"eet\"", 2 },
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+        const char *names[] = { "types.tri", "f.tri" }, *srcs[] = { types, cases[i].src };
+        TriContent *c = tri_content_load_strings(names, srcs, 2);
+        int found = cases[i].diag == NULL;
+        CHECK(tri_content_ok(c) == found);
+        for (size_t d = 0; d < tri_diag_count(c); d++) {
+            const char *file;
+            int line, col;
+            if (cases[i].diag && strstr(tri_diag_message(c, d), cases[i].diag))
+                found = tri_diag_location(c, d, &file, &line, &col) && !strcmp(file, "f.tri") && line == cases[i].line;
+        }
+        if (!found) { fprintf(stderr, "    case %zu:\n", i); dump_diags(c); }
+        CHECK(found);
+        tri_content_free(c);
+    }
+}
+
 /* An unknown attribute, or a known one with bad arguments, is an error at
  * its file and line (REVIEW.md §4.2 (10)). */
 void test_attribute_checks(void)
@@ -1187,6 +1236,7 @@ void test_attribute_checks(void)
         { "#A: { x: text }\na: #A @variants(5x)\n", "@variants needs a positive whole number", 2 },
         { "#A: { x: text }\na: #A @quickcheck(x..y)\n", "@quickcheck needs comma-separated dotted feature paths", 2 },
         { "#A: { x: text @embed(type=text) }\n", "@embed needs a file", 1 },
+        { "#A: { x: text @names(a b) }\n", "@names needs comma-separated family names", 1 },
         { "#A: { x: mass @fn() }\n", "@fn needs a name", 1 },
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
@@ -1218,7 +1268,7 @@ void test_attribute_checks(void)
                  "a: #A @family(things) @quickcheck(size, colour) @variants(8)\n");
     tri_content_free(c);
     /* the list is the one the API gives */
-    CHECK(tri_attribute_count() == 9);
+    CHECK(tri_attribute_count() == 10);
     const char *doc = NULL;
     CHECK_STR(tri_attribute(0, &doc), "component");
     CHECK(doc && strstr(doc, "@component"));
@@ -1661,6 +1711,12 @@ void test_package_additions(void)
             if (!strcmp(f, "cooks")) plain++;
         }
     CHECK(raw == 1 && cooks == 2 && plain == 0);
+    /* each keeps its flags, though the labels are alike (defect 4) */
+    for (size_t i = 0; i < tri_component_count(c); i++)
+        for (size_t j = 0; j < tri_component_field_count(c, i); j++) {
+            const char *flags = NULL, *f = tri_component_field(c, i, j, &flags);
+            if (strstr(f, ".cooks")) CHECK(flags && !strcmp(flags, "content"));
+        }
     /* generated, each package's is a field of its own */
     char buf[16384];
     tri_component_header(c, "BG", buf, sizeof buf);

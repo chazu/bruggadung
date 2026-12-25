@@ -44,7 +44,7 @@ tanning.#Leather: {
 // A pouch: a small bag of soft leather, for coins, worn at the belt.
 #Pouch: #Belted & {}
 
-pouch_seen: #Seen & { kindOf: "#Pouch" } @family(seen)
+pouch_seen: #Seen & { kindOf: #Pouch } @family(seen)
 
 pouch: #Pouch & { material: "leather", mass: 200g, capacity: 1 }
 

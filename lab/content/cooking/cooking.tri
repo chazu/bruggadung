@@ -9,7 +9,7 @@
 //             first, taking the
 //             food from where it is believed kept (of what is its own, the
 //             kind that keeps least first: meat before it spoils, then
-//             grain; agency.tri's "keeps"), or looking for it in
+//             grain; perishing/'s "keeps"), or looking for it in
 //             the nearest containers; else eat raw food in hand. Something
 //             to eat at work is the morning's commitment (scenario-bound):
 //             a meal made the same way, else raw food taken along (a
@@ -60,7 +60,7 @@ hunger.#Food: {
     cooking: *0 | int & >=0 & <=100 @field(content, saved, inspect)
 }
 
-food_look: #Look & { kindOf: "#Food", look: "food", prevails: 1 } @family(looks)
+food_look: #Look & { kindOf: #Food, look: "food", prevails: 1 } @family(looks)
 
 // Grain, by the portion: raw, a little nourishment; cooked, a meal. A
 // household's larder holds a sack of it, a stack of portions.
@@ -72,7 +72,7 @@ grain_sack: #Stack & #Food & raw_grain & { unit: "grain", unitMass: 250g, count:
 // containers (its coffer, its packs: carrying/) at a glance.
 #Larder: #Container & {}
 
-larder_seen: #Seen & { kindOf: "#Larder" } @family(seen)
+larder_seen: #Seen & { kindOf: #Larder } @family(seen)
 
 // Cooking: the food, the stove it is cooked at, and where it is kept.
 #Cooking: #Supper & #Warming & { larder: #Body }

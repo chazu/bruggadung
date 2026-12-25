@@ -62,7 +62,7 @@
 // how strongly the agent believes something like `suspect` is in the slot's
 // referent: the credence of what it was told, with its findings of
 // `evidence` about the place as a group of their own (KNOWLEDGE.md §11)
-#Suspicion:     #Consideration & { suspect: #Body, inside: text, evidence: text }
+#Suspicion:     #Consideration & { suspect: #Body, inside: text, evidence: #Finding }
 
 // What the agent believes it has at home of something like `stocked`: the
 // mass, in grams, of those it believes are in something like `keptIn` that
@@ -89,7 +89,7 @@
 // an officer's duty); `exempt`, never for one whose it is. With `held`, a
 // candidate for each thing of kind `of` the agent believes it holds, while
 // it does, and no finding (perishing/: spoiled food in hand).
-#Arising: { finding: text, slot: text, lapse: time, of: #Body, duty: text, exempt: text, held: *false | true }
+#Arising: { finding: #Finding, slot: text, lapse: time, of: #Body, duty: text, exempt: text, held: *false | true }
 
 // A goal is done when `done` holds. What it `concerns` is salient to an agent
 // that holds it (AGENCY.md §10): something like one of them seen moved, or
@@ -113,7 +113,7 @@
 // operation it started since has completed (with `lately`, started no
 // longer ago than that, too: a kept goal done again and again).
 #Looked:  #Condition & { looked: text }
-#Did:     #Condition & { did: text, lately: time }
+#Did:     #Condition & { did: text @names(operations, stowing, going), lately: time }
 // A condition that holds when nothing the agent believes in fits it: no
 // referents for its `find` slots (those bound already keep theirs) for
 // which `match` holds. What it hasn't seen it doesn't believe in, so an
@@ -134,10 +134,9 @@
 // its own, as #AtHome counts: meat bought, in its larder), or the one it most
 // believes holds what the method `seeks` (AGENCY.md §5: "ordering the
 // places to look by the belief that the item is there"), told so if not
-// believing it, or the kind that keeps least (perishing/'s `keepsFor`, of
-// the kind: meat before grain, so it is eaten before it spoils; METHODS.md).
+// believing it. A topic may add an order (perishing/'s "keeps").
 // Ties go to the lower referent.
-#Order: "near" | "recent" | "habit" | "loyal" | "hiring" | "own" | "likely" | "keeps"
+#Order: "near" | "recent" | "habit" | "loyal" | "hiring" | "own" | "likely"
 
 // A method's steps, done in order and re-read at every decision: a subgoal
 // whose goal is already done is passed over, and its bindings join the
@@ -152,7 +151,7 @@
 // serve every topic, whatever its slots are called. What the subgoal's
 // done binds joins the method's under the method's names.
 #With:       { binds: text, to: text }
-#Achieve:    #MethodStep & { subgoal: text, with: [...#With] }
+#Achieve:    #MethodStep & { subgoal: text @names(goals), with: [...#With] }
 // Going where it hasn't been: a step toward the nearest tile it has never
 // seen, beside ground of the terrain kind `beside` that it has (the woods.
 // edge, to find trees).
@@ -160,7 +159,7 @@
 // Wandering: a step to a tile no more than `radius` away, on ground of the
 // terrain kind `over`, chosen afresh each time (hunting/'s animals).
 #Wander:     #MethodStep & { radius: int, over: text }
-#Do:         #MethodStep & { op: text, object: text, target: text, units: int, says: #Utterance, regarding: text }
+#Do:         #MethodStep & { op: text @names(operations, stowing, going), object: text, target: text, units: int, says: #Utterance, regarding: text }
 
 // A way to achieve a goal. Its alternatives are tried by `rank`, lowest first,
 // skipping those that have failed since the goal was adopted; the first whose
@@ -180,7 +179,7 @@
 #Scored: #Intent & { score: [...#Consideration] }
 
 #Method: #Scored & {
-    goal:      text
+    goal:      text @names(goals)
     rank:      int
     pre:       #Condition
     seeks:     #Thing
@@ -188,7 +187,7 @@
     places:    *0 | int & >=0 & <=100
     threshold: *1000 | int & >=0 & <=1000
     steps:     [...#MethodStep]
-    onUnknown: text
+    onUnknown: text @names(goals)
     ofTrade:   text
     sequence:  *false | true
     ends:      *false | true
@@ -232,7 +231,7 @@
 // what the law weighs (INSTITUTIONS.md decision 5): if the agent knows a law
 // forbidding `act` on the slot's referent as it believes it to be (another's),
 // and believes itself seen, what the law weighs; unseen, nothing
-#Acting:   #Consideration & { act: text }
+#Acting:   #Consideration & { act: #Operation }
 #Unlawful: #Acting & { unlawful: text }
 
 // --- AGENCY.md decision 11, lying --------------------------------------------------
@@ -270,5 +269,5 @@
 // household's two), and with nothing given, left to the goal's methods to
 // find.
 #Binding: { binding: text, own: *"" | text }
-#Keeps:   { keep: text, opens: time & >=0ms & <=1d, closes: time & >=0ms & <=2d, dutyTo: *"routine" | text, bindings: [...#Binding] }
+#Keeps:   { keep: text @names(goals), opens: time & >=0ms & <=1d, closes: time & >=0ms & <=2d, dutyTo: *"routine" | text, bindings: [...#Binding] }
 #Routine: { keeps: [...#Keeps], recurs: *1d | time & >=1s & <=1000d, starts: *0ms | time & >=0ms & <=1000d }

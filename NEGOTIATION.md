@@ -1,10 +1,11 @@
 # Negotiation
 
-> **Status: built.** Checked on 2026-11-19 against `5750de8`. The lab runs
-> all four scenarios: a neighbour asked, a sale and debts in `test_deals`,
-> and the village in `test_asking_in_the_village` and `lab run village`
-> (lab/src/test_deals.odin, lab/src/agency_deals.odin). Lending came later
-> (`5a02aa1`, `45facda`).
+> **Status: built.** Checked on 2026-12-25. The lab runs all four
+> scenarios: a neighbour asked, a sale and debts in `test_deals`, and the
+> village in `test_asking_in_the_village` and `lab run village`; a duty
+> asking its household (`test_duty_asks_its_household`) and a loan unpaid
+> (`test_loan_unpaid`) (lab/src/test_deals.odin,
+> lab/src/agency_deals.odin). The law's half of an unpaid loan is open.
 
 ## Status and scope
 
@@ -48,9 +49,9 @@ goal's methods. They stay as they are; what this document adds is general.
    worth in dB), and only for a goal a need presses, or one serving it
    with no duty between. At the default dispositions that means a need
    near its worst (hunger past 90); a humble agent asks sooner, a proud
-   one hardly ever. A duty asks nothing of others yet: a seller short of
-   goods asked its neighbours for some to sell, and a buyer for coins
-   (open question 8).
+   one hardly ever. A duty asks no neighbour: a seller short of
+   goods asked its neighbours for some to sell, and a buyer for coins. It
+   asks its household (decision 15).
 3. **It asks those it knows, kin first.** Whom it asks: agents it believes
    present or knows where to find, by loyalty to them (AGENCY.md decision
    12), then those it believes have something like it (in hand, or at
@@ -89,8 +90,7 @@ goal's methods. They stay as they are; what this document adds is general.
      the extra, as far as it trusts the asker, less half its kindness for
      each extra (charging a neighbour in need is unkind: the generous give
      or ask it back in kind, the mean lend at interest); a sale, the coins,
-     at a coin's worth (`BG_COIN_TENTHS`: a portion of grain, worth 10, is
-     4 coins). It asks coins only of one it sees holding them, no more than
+     at what a coin is worth to it (decision 14). It asks coins only of one it sees holding them, no more than
      their mass makes (a count isn't seen).
    - **The asker** gains the thing: its value to it, raised by its need. A
      deal costs it: a gift, its pride; in kind, as much again as its
@@ -141,8 +141,8 @@ goal's methods. They stay as they are; what this document adds is general.
    - **A loan**: a debt with its term (AGENCY.md decision 18), a
      commitment repaid in the last seventh of it: the very thing, or as
      much again and the extra. Unrepaid by the date, the lender trusts the
-     borrower less by a wrong (`BG_WRONGED`). A grievance to an office
-     (INSTITUTIONS.md) is open.
+     borrower less by a wrong (`BG_WRONGED`), and asks for it back
+     (decision 16). A grievance to an office (INSTITUTIONS.md) is open.
    - **A sale**: the coins, paid within the hour, from the purse in hand.
 
    Repaid, the creditor's credit is cleared and it trusts the debtor more.
@@ -180,6 +180,48 @@ goal's methods. They stay as they are; what this document adds is general.
     Another's comings and goings it didn't keep at all, so it never knew
     its household from its neighbours, and asked its kin, as hungry as
     itself.
+14. **A coin is worth what it buys.** To the agent: a portion of food's
+    value to it, at ease, over the last price it knows for one (read on a
+    board, else its own posted), scaled by the coins it believes are its
+    own (in hand, at its belt, in what is its household's) against enough
+    (200, what a household keeps), on the curve money/ has for goods:
+    twice as much with none, half with four times enough
+    (money/coins.tri's `coin_worth`). Not knowing how many it has, it is
+    not scaled. Knowing no price, a coin is worth two and a half points
+    (`BG_COIN_TENTHS`: a portion of grain, worth 10, is 4 coins). At ease,
+    as repaying is valued: a coin is spent on another day.
+15. **A duty asks its household.** A duty no way of the agent's own serves
+    is asked for of those it is done for: its household (an employer, once
+    there are any), whom it believes live where it does. Which duties: a
+    routine's (`dutyTo` home, work or market), not a promise, a debt, nor
+    another's task. For what: a means of the duty, which the goal or a way
+    of it wants in hand (an axe), or coins to buy with; not what it is to
+    make or bring about, nor what it uses up or puts away (a pack to put
+    back), nor what it already has in hand. Whom: who it believes holds
+    one; else, believing one nowhere, whoever it has just seen; the
+    nearest; nobody twice for the same within two hours. The deal is **the use of it** (`#Use`): lent till the duty's
+    window closes (coins are given), and nothing is owed. The one asked
+    answers at once, whatever its trust or kindness: it agrees if the duty
+    is worth more to it than what it is itself doing that wants the thing,
+    else refuses. No haggling, no pride, and no neighbour is asked.
+16. **A debt unpaid is asked for back.** Past its date the lender trusts
+    the debtor less (as before), and has a week to go and ask for it back
+    (`asked_back`; again every six hours while they aren't to be found or
+    don't answer). The **demand** (`#Demand`) is haggled as any deal is,
+    over so many now and the rest by a new term of a day or a week
+    (`#Repay`). To the lender: what comes now, at its full value, and the
+    rest as far as it trusts the debtor, less for the longer term, less
+    half of it, which is what giving a loan up is worth (a quarter for a
+    debt in kind: more softly). To the debtor: its good name (what is
+    given now, by its honesty, or its reciprocity in kind, and half its
+    pride) less what it gives now. So the honest who can, pay; one who
+    can't offers it all later, and each term broken makes its word worth
+    less, till it is refused. Agreed, the debt is two: the part now, due
+    within the hour, and the rest. Refused by either, or never had back in
+    the week, the lender gives it up and tells those it is loyal to, its
+    kin among them, within two days (`#NeverRepaid`): each trusts the
+    debtor less, by a wrong as far as it trusts the lender (half a wrong
+    for a debt in kind), once.
 
 ## The negotiation, step by step
 
@@ -243,22 +285,25 @@ agreed and paid.
 1. **Bluffing.** An asker could overstate its need, a giver its own
    shortage; the hearer would weigh what it is told by its trust, as any
    claim (KNOWLEDGE.md). Lying is AGENCY.md decision 11's.
-2. **Enforcement.** A loan unpaid is only lost trust. Whether it is a wrong
-   an office takes up (a grievance, a fine) is INSTITUTIONS.md's.
+2. **Enforcement.** A loan unpaid is asked for back, and told of
+   (decision 16). Decided (2026-11-06), to come once the village has a
+   watch: a common law makes it a wrong (its penalty, what is owed
+   confiscated), reported as a grievance (INSTITUTIONS.md).
 3. **More than two.** A household asked as one; a go-between; a deal that
    others witness and so hold the parties to.
 4. **Deals written down or posted**, as employment's can be: an IOU.
-5. **Reputation.** What others hear of how an agent keeps its debts.
+5. **Reputation.** What others hear of how an agent keeps its debts:
+   begun (decision 16: those the lender is loyal to). It isn't passed on
+   by them, nor does a debt repaid mend it with them.
 6. **What can be asked for** that isn't held: help with a task, a place to
    sleep, knowledge (asking where something is, `#WhereIs`, is the one kind
    so far).
 7. **Asking a household's kin for what is the household's**: today kin
    share a larder by each owning it.
-8. **A duty that asks.** A seller short of goods, a buyer short of coins:
-   what a duty may ask of others, and of whom (its employer, its
-   household).
-9. **Valuing coins.** A coin's worth is one constant; it should follow
-   the agent's own prices and how many it has.
+8. **A duty that asks.** Settled: its household (decision 15). An
+   employer, once there are any.
+9. **Valuing coins.** Settled (decision 14). Later: opportunity cost, a
+   coin worth the best use the agent knows for it.
 10. **Where neighbours live.** Settled (2026-11-09): common knowledge,
     said by kind (KNOWLEDGE.md decision 27). In the village everyone knows
     whose each bed is, and everyone by sight.
@@ -270,6 +315,8 @@ agreed and paid.
 | Asking | The general method: getting from someone else a thing like what a method wants in hand |
 | Negotiation | The exchange over a deal that every asking is: ask, offers, agree or walk away |
 | Deal | A gift, in kind, a loan or a sale, with its terms |
+| Use | A household's deal for a duty: the thing lent till the duty's window closes, nothing owed |
+| Demand | A lender's asking for a debt back, past its date |
 | Debt in kind | What an agent owes for something given in kind: as much again, no date |
 | Credit | What another owes the agent: the creditor's side of a debt |
 | Target | What a deal must be worth to a side this round for it to agree |

@@ -32,16 +32,16 @@ package home
 // 18), not its looks.
 #Bed: #Body & {}
 
-bed_seen: #Seen & { kindOf: "#Bed" } @family(seen)
+bed_seen: #Seen & { kindOf: #Bed } @family(seen)
 
 // Where someone works: what a day's work is done at, or near. What the
 // work is, its topic says.
 #Worksite: #Body & {}
 
-worksite_seen: #Seen & { kindOf: "#Worksite" } @family(seen)
+worksite_seen: #Seen & { kindOf: #Worksite } @family(seen)
 
-bed_look:      #Look & { kindOf: "#Bed", look: "bed" } @family(looks)
-worksite_look: #Look & { kindOf: "#Worksite", look: "worksite" } @family(looks)
+bed_look:      #Look & { kindOf: #Bed, look: "bed" } @family(looks)
+worksite_look: #Look & { kindOf: #Worksite, look: "worksite" } @family(looks)
 
 #Sleeping: #Frame & { bed: #Bed }
 #Working:  #Frame & { worksite: #Worksite }

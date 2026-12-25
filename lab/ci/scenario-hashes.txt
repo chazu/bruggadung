@@ -1,8 +1,8 @@
 marked-nail    run f2bc7ae724cf4bb1 save 20c7609f0bc9a39b state hash 0edc86d75e7bcc4b
 marked-nail-a  run e025f51f02129210 save 4a3a8a89a6c1d0a2 state hash ab4092328b0b1e22
 marked-nail-b  run 704b1f40fbe104f9 save 6b9eaf02b5addf9b state hash ad78fc009f30e4d3
-cistern        run 1293c6db1146fa8d save 1293c6db1146fa8d 
-cistern-b      run 5107398d20e3fc0b save 5107398d20e3fc0b 
-cistern-d      run 1293c6db1146fa8d save 1293c6db1146fa8d 
-cistern-e      run 0c2c66c4c77805b4 save 0c2c66c4c77805b4 
-village        run df7fe5a5cb790a73 save ad3639f76021a10f state hash 33f4dbbc802dfeaa
+cistern        run 96a0111a8c913bd5 save bfdd2281534f73d4 state hash a9054f273bb07e8a
+cistern-b      run 7e47648f68138a92 save b291cc48a4cfac9b state hash c0aa0cadadd0e3ca
+cistern-d      run 96a0111a8c913bd5 save bfdd2281534f73d4 state hash a9054f273bb07e8a
+cistern-e      run 33da4af9423d9781 save d66359306de777ac state hash a138906dc86e3e03
+village        run 5df12a30748fb24c save 7175c9e9f81f913a state hash 3bc8dcb551486ed9

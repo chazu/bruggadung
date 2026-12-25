@@ -72,9 +72,9 @@ package farming
 ripening: #Turn & { progresses: "Plot", turned: "stands", turnedFrom: "sown", turnedTo: "ripe", asOf: "sownAt", period: "ripensIn" }
 @family(progressions)
 
-plot_seen: #Seen & { kindOf: "#Plot" } @family(seen)
+plot_seen: #Seen & { kindOf: #Plot } @family(seen)
 
-plot_look: #Look & { kindOf: "#Plot", look: "plot" } @family(looks)
+plot_look: #Look & { kindOf: #Plot, look: "plot" } @family(looks)
 
 // Seed: the crop it sows (a plot's `grows`), a unit to a tile.
 #Seed: {
@@ -82,7 +82,7 @@ plot_look: #Look & { kindOf: "#Plot", look: "plot" } @family(looks)
     sows: text @field(content, saved, inspect, perceive(sight))
 }
 
-seed_seen: #Seen & { kindOf: "#Seed" } @family(seen)
+seed_seen: #Seen & { kindOf: #Seed } @family(seen)
 
 // The plots: grain, ripe in a fortnight, and turnips, in twelve days, each
 // tile yielding two portions (cooking/cooking.tri's grain) or two turnips.

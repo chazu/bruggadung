@@ -1,0 +1,20 @@
+# make asan: Triangle's tests and the lab's under AddressSanitizer, on Linux.
+# It takes half an hour, so it runs on main and when asked for (Actions,
+# asan, Run workflow), not on every push as build.yml does.
+name: asan
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    name: linux (asan)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain image
+        run: docker build -t bruggadung ci
+      - name: make asan
+        run: docker run --rm -v "$PWD":/repo -w /repo bruggadung make CC=clang asan

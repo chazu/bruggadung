@@ -130,6 +130,9 @@ put_them_in_a_box: #Method & {
     steps: [#Do & { op: "put_in", object: "stuff", target: "bin" }]
 } @family(methods)
 
+// The effect in code that an operation here names (actions.tri).
+#Effect: "drive"
+
 // Drive a held nail into an assembly, as a wedge: it bends and takes tool
 // marks. From a stack, one nail is driven.
 drive: #Operation & {

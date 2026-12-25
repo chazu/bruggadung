@@ -25,7 +25,7 @@ package heat
     burnRate: int & >=0 & <=100000             @field(content, saved, inspect)
 }
 
-combustor_seen: #Seen & { kindOf: "#Combustor" } @family(seen)
+combustor_seen: #Seen & { kindOf: #Combustor } @family(seen)
 
 // Fuel in a stove, a stock the atmosphere domain checks out while it burns:
 // how much is in it is seen (firewood/firewood.tri stokes it).
@@ -52,14 +52,14 @@ combustor_seen: #Seen & { kindOf: "#Combustor" } @family(seen)
 // flue, or, damper closed, into the room.
 #Stove: #Body & #Combustor & #FuelContainer & #ThermalBody & {}
 
-stove_seen: #Seen & { kindOf: "#Stove" } @family(seen)
+stove_seen: #Seen & { kindOf: #Stove } @family(seen)
 
 // The stone of a room's walls, floor and ceiling, its inner layer: what
 // warms with the air.
 #Shell: #ThermalBody & {}
 
 // A stove, at 275 K.
-stove_look: #Look & { kindOf: "#Stove", look: "stove" } @family(looks)
+stove_look: #Look & { kindOf: #Stove, look: "stove" } @family(looks)
 
 stove: #Stove & { material: "iron", mass: 120kg, burnRate: 250, fuel: 3kg,
                   heat: 12375000, heatCapacity: 45000, toAir: 20, toOutdoors: 0 }

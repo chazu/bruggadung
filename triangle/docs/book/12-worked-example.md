@@ -63,7 +63,7 @@ package brewing
 // A vat: where wort works.
 #Vat: #Container & {}
 
-vat_seen: #Seen & { kindOf: "#Vat" } @family(seen)
+vat_seen: #Seen & { kindOf: #Vat } @family(seen)
 
 vat: #Vat & { material: "wood", mass: 40kg, capacity: 20 }
 ```
@@ -106,7 +106,7 @@ agent perceives. Without the flag, a brewer could not find grain to mash.
     endingWithin:  "brewed"
 }
 
-wort_seen: #Seen & { kindOf: "#Wort" } @family(seen)
+wort_seen: #Seen & { kindOf: #Wort } @family(seen)
 
 // Its mass is the grain's it was mashed of.
 wort: #Wort & { material: "food", mass: 1g }

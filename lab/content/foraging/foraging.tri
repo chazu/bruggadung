@@ -45,8 +45,8 @@ package foraging
     yields:    text                          @field(content, saved, inspect)
 }
 
-patch_seen: #Seen & { kindOf: "#Patch" } @family(seen)
-patch_look: #Look & { kindOf: "#Patch", look: "patch" } @family(looks)
+patch_seen: #Seen & { kindOf: #Patch } @family(seen)
+patch_look: #Look & { kindOf: #Patch, look: "patch" } @family(looks)
 
 // A patch holding fewer than its most grows a handful back every
 // `regrowsIn`.

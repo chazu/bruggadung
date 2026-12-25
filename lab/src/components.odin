@@ -1,10 +1,10 @@
-// Generated from Triangle content 5f57a5173e4ecb46: do not edit. Type IDs are valid
+// Generated from Triangle content 2b10fe9b9196ef56: do not edit. Type IDs are valid
 // only for this content; regenerate when it changes.
 package lab
 
 import tri "../../triangle/odin/triangle"
 
-CONTENT_HASH :: 0x5f57a5173e4ecb46
+CONTENT_HASH :: 0x2b10fe9b9196ef56
 
 // Becoming, from #Becoming
 Becoming :: struct {
@@ -236,13 +236,6 @@ Assembly :: struct {
 	slots: i64,    // int, in quanta of 1; content, saved, inspect, perceive(sight)
 }
 
-// Bow, from #Bow
-Bow :: struct {
-	aim: i64,    // int, in quanta of 1; content, saved, inspect
-	spread: i64,    // int, in quanta of 1; content, saved, inspect
-	wounds: i64,    // int, in quanta of 1; content, saved, inspect
-}
-
 // Cock, from #Cock
 Cock :: struct {
 	serves: cstring,    // text; content, saved, inspect
@@ -294,15 +287,6 @@ Latent :: struct {
 	revealed: i64,    // int, in quanta of 1; content, saved, proposable, inspect
 	riser: u64,    // a referent; saved, proposable, inspect
 	used: i64,    // time, in quanta of 1ms; content, saved, proposable, inspect
-}
-
-// Log, from #Log
-Log :: struct {
-	finish: i64,    // int, in quanta of 1; content, saved, proposable, inspect, perceive(sight)
-	hardness: i64,    // int, in quanta of 1; content, saved, inspect
-	lengths: i64,    // int, in quanta of 1; content, saved, proposable, inspect, perceive(sight)
-	sawn: i64,    // int, in quanta of 1; content, saved, proposable, inspect, perceive(sight)
-	splitsInto: cstring,    // text; content, saved, inspect
 }
 
 // Pack, from #Pack
@@ -359,6 +343,22 @@ Record :: struct {
 // Label, from #Label
 Label :: struct {
 	legible: i64,    // int, in quanta of 1; content, saved, inspect, perceive(sight)
+}
+
+// Bow, from #Bow
+Bow :: struct {
+	aim: i64,    // int, in quanta of 1; content, saved, inspect
+	spread: i64,    // int, in quanta of 1; content, saved, inspect
+	wounds: i64,    // int, in quanta of 1; content, saved, inspect
+}
+
+// Log, from #Log
+Log :: struct {
+	finish: i64,    // int, in quanta of 1; content, saved, proposable, inspect, perceive(sight)
+	hardness: i64,    // int, in quanta of 1; content, saved, inspect
+	lengths: i64,    // int, in quanta of 1; content, saved, proposable, inspect, perceive(sight)
+	sawn: i64,    // int, in quanta of 1; content, saved, proposable, inspect, perceive(sight)
+	splitsInto: cstring,    // text; content, saved, inspect
 }
 
 // Stack, from #Stack
@@ -434,82 +434,82 @@ Fastener :: struct {
 }
 
 // #ActivityStatus
-ACTIVITYSTATUS_ABORTED :: 1152
-ACTIVITYSTATUS_COMPLETED :: 1153
-ACTIVITYSTATUS_EXHAUSTED :: 1154
-ACTIVITYSTATUS_FAILED :: 1155
-ACTIVITYSTATUS_RUNNING :: 1156
-ACTIVITYSTATUS_SUSPENDED :: 1157
+ACTIVITYSTATUS_ABORTED :: 1109
+ACTIVITYSTATUS_COMPLETED :: 1110
+ACTIVITYSTATUS_EXHAUSTED :: 1111
+ACTIVITYSTATUS_FAILED :: 1112
+ACTIVITYSTATUS_RUNNING :: 1113
+ACTIVITYSTATUS_SUSPENDED :: 1114
 
 // #Tie
-TIE_EMPLOY :: 1237
-TIE_FRIEND :: 1238
-TIE_KIN :: 1239
-TIE_SWORN :: 1240
+TIE_EMPLOY :: 1195
+TIE_FRIEND :: 1196
+TIE_KIN :: 1197
+TIE_SWORN :: 1198
 
 // #ClaimKind
-CLAIMKIND_CUSTODY :: 1159
-CLAIMKIND_KEEPING :: 1160
-CLAIMKIND_OWNERSHIP :: 1161
-CLAIMKIND_RESERVATION :: 1162
+CLAIMKIND_CUSTODY :: 1116
+CLAIMKIND_KEEPING :: 1117
+CLAIMKIND_OWNERSHIP :: 1118
+CLAIMKIND_RESERVATION :: 1119
 
 // #Penalty
-PENALTY_FINE :: 1223
-PENALTY_ARREST :: 1256
-PENALTY_CONFISCATE :: 1257
+PENALTY_ARREST :: 1179
+PENALTY_CONFISCATE :: 1180
+PENALTY_FINE :: 1181
 
 // #Wrong
-WRONG_ANOTHERS :: 1248
-WRONG_UNAUTHORIZED :: 1249
+WRONG_ANOTHERS :: 1206
+WRONG_UNAUTHORIZED :: 1207
 
 // #Material
-MATERIAL_CLOTH :: 1201
-MATERIAL_EARTH :: 1202
-MATERIAL_FOOD :: 1203
-MATERIAL_LEATHER :: 1204
-MATERIAL_GRAIN :: 1206
-MATERIAL_ROT :: 1207
-MATERIAL_RUBBER :: 1208
-MATERIAL_STONE :: 1209
-MATERIAL_TURNIP :: 1210
-MATERIAL_WATER :: 1211
-MATERIAL_WICKER :: 1212
-MATERIAL_FLESH :: 1259
-MATERIAL_BRASS :: 1261
-MATERIAL_IRON :: 1262
-MATERIAL_PAPER :: 1263
-MATERIAL_STEEL :: 1264
-MATERIAL_BIRCH :: 1266
-MATERIAL_OAK :: 1267
+MATERIAL_CLOTH :: 1157
+MATERIAL_EARTH :: 1158
+MATERIAL_FOOD :: 1159
+MATERIAL_LEATHER :: 1160
+MATERIAL_GRAIN :: 1162
+MATERIAL_ROT :: 1163
+MATERIAL_RUBBER :: 1164
+MATERIAL_STONE :: 1165
+MATERIAL_TURNIP :: 1166
+MATERIAL_WATER :: 1167
+MATERIAL_WICKER :: 1168
+MATERIAL_FLESH :: 1214
+MATERIAL_BRASS :: 1216
+MATERIAL_IRON :: 1217
+MATERIAL_PAPER :: 1218
+MATERIAL_STEEL :: 1219
+MATERIAL_BIRCH :: 1221
+MATERIAL_OAK :: 1222
 
 // "flesh" | "metal" | "natural" | "paper" | "wood"
-BODY_SURFACE_NATURAL :: 832
-BODY_SURFACE_FLESH :: 1259
-BODY_SURFACE_BRASS :: 1261
-BODY_SURFACE_IRON :: 1262
-BODY_SURFACE_PAPER :: 1263
-BODY_SURFACE_STEEL :: 1264
-BODY_SURFACE_BIRCH :: 1266
-BODY_SURFACE_OAK :: 1267
+BODY_SURFACE_NATURAL :: 786
+BODY_SURFACE_FLESH :: 1214
+BODY_SURFACE_BRASS :: 1216
+BODY_SURFACE_IRON :: 1217
+BODY_SURFACE_PAPER :: 1218
+BODY_SURFACE_STEEL :: 1219
+BODY_SURFACE_BIRCH :: 1221
+BODY_SURFACE_OAK :: 1222
 
 // #Colour
-COLOUR_BLUE :: 1165
-COLOUR_BLACK :: 1167
-COLOUR_BROWN :: 1168
-COLOUR_GREEN :: 1169
-COLOUR_GREY :: 1170
-COLOUR_BEIGE :: 1172
-COLOUR_NAVY :: 1173
-COLOUR_ORANGE :: 1174
-COLOUR_PURPLE :: 1175
-COLOUR_RED :: 1176
-COLOUR_WHITE :: 1177
-COLOUR_YELLOW :: 1178
+COLOUR_BLUE :: 1122
+COLOUR_BLACK :: 1124
+COLOUR_BROWN :: 1125
+COLOUR_GREEN :: 1126
+COLOUR_GREY :: 1127
+COLOUR_BEIGE :: 1129
+COLOUR_NAVY :: 1130
+COLOUR_ORANGE :: 1131
+COLOUR_PURPLE :: 1132
+COLOUR_RED :: 1133
+COLOUR_WHITE :: 1134
+COLOUR_YELLOW :: 1135
 
 // "bare" | "ripe" | "sown"
-PLOT_STANDS_BARE :: 488
-PLOT_STANDS_RIPE :: 930
-PLOT_STANDS_SOWN :: 991
+PLOT_STANDS_BARE :: 439
+PLOT_STANDS_RIPE :: 884
+PLOT_STANDS_SOWN :: 945
 
 // The field registry: what code needs to read and write any component
 // generically.
@@ -721,11 +721,6 @@ COMPONENT_COUNT :: 51
 @(rodata) Assembly_fields := [?]Field_Info{
 	{"slots", offset_of(Assembly, slots), VALUE_QUANTITY, "int", "content, saved, inspect, perceive(sight)"},
 }
-@(rodata) Bow_fields := [?]Field_Info{
-	{"aim", offset_of(Bow, aim), VALUE_QUANTITY, "int", "content, saved, inspect"},
-	{"spread", offset_of(Bow, spread), VALUE_QUANTITY, "int", "content, saved, inspect"},
-	{"wounds", offset_of(Bow, wounds), VALUE_QUANTITY, "int", "content, saved, inspect"},
-}
 @(rodata) Cock_fields := [?]Field_Info{
 	{"serves", offset_of(Cock, serves), VALUE_TEXT, "text", "content, saved, inspect"},
 	{"shut", offset_of(Cock, shut), VALUE_BOOL, "bool", "content, saved, proposable, inspect, perceive(sight)"},
@@ -764,13 +759,6 @@ COMPONENT_COUNT :: 51
 	{"revealed", offset_of(Latent, revealed), VALUE_QUANTITY, "int", "content, saved, proposable, inspect"},
 	{"riser", offset_of(Latent, riser), VALUE_REF, "ref", "saved, proposable, inspect"},
 	{"used", offset_of(Latent, used), VALUE_QUANTITY, "time", "content, saved, proposable, inspect"},
-}
-@(rodata) Log_fields := [?]Field_Info{
-	{"finish", offset_of(Log, finish), VALUE_QUANTITY, "int", "content, saved, proposable, inspect, perceive(sight)"},
-	{"hardness", offset_of(Log, hardness), VALUE_QUANTITY, "int", "content, saved, inspect"},
-	{"lengths", offset_of(Log, lengths), VALUE_QUANTITY, "int", "content, saved, proposable, inspect, perceive(sight)"},
-	{"sawn", offset_of(Log, sawn), VALUE_QUANTITY, "int", "content, saved, proposable, inspect, perceive(sight)"},
-	{"splitsInto", offset_of(Log, splitsInto), VALUE_TEXT, "text", "content, saved, inspect"},
 }
 @(rodata) Pack_fields := [?]Field_Info{
 	{"load", offset_of(Pack, load), VALUE_QUANTITY, "mass", "content, saved, inspect, perceive(sight)"},
@@ -813,6 +801,18 @@ COMPONENT_COUNT :: 51
 }
 @(rodata) Label_fields := [?]Field_Info{
 	{"legible", offset_of(Label, legible), VALUE_QUANTITY, "int", "content, saved, inspect, perceive(sight)"},
+}
+@(rodata) Bow_fields := [?]Field_Info{
+	{"aim", offset_of(Bow, aim), VALUE_QUANTITY, "int", "content, saved, inspect"},
+	{"spread", offset_of(Bow, spread), VALUE_QUANTITY, "int", "content, saved, inspect"},
+	{"wounds", offset_of(Bow, wounds), VALUE_QUANTITY, "int", "content, saved, inspect"},
+}
+@(rodata) Log_fields := [?]Field_Info{
+	{"finish", offset_of(Log, finish), VALUE_QUANTITY, "int", "content, saved, proposable, inspect, perceive(sight)"},
+	{"hardness", offset_of(Log, hardness), VALUE_QUANTITY, "int", "content, saved, inspect"},
+	{"lengths", offset_of(Log, lengths), VALUE_QUANTITY, "int", "content, saved, proposable, inspect, perceive(sight)"},
+	{"sawn", offset_of(Log, sawn), VALUE_QUANTITY, "int", "content, saved, proposable, inspect, perceive(sight)"},
+	{"splitsInto", offset_of(Log, splitsInto), VALUE_TEXT, "text", "content, saved, inspect"},
 }
 @(rodata) Stack_fields := [?]Field_Info{
 	{"count", offset_of(Stack, count), VALUE_QUANTITY, "int", "content, saved, proposable, inspect"},
@@ -890,7 +890,6 @@ COMPONENTS := [COMPONENT_COUNT + 1]Component_Info{
 	{"Agent", "#Agent", size_of(Agent), 33, &Agent_fields[0]},
 	{"Area", "#Area", size_of(Area), 2, &Area_fields[0]},
 	{"Assembly", "#Assembly", size_of(Assembly), 1, &Assembly_fields[0]},
-	{"Bow", "#Bow", size_of(Bow), 3, &Bow_fields[0]},
 	{"Cock", "#Cock", size_of(Cock), 2, &Cock_fields[0]},
 	{"Container", "#Container", size_of(Container), 1, &Container_fields[0]},
 	{"Inscription", "#Copy", size_of(Inscription), 6, &Inscription_fields[0]},
@@ -898,7 +897,6 @@ COMPONENTS := [COMPONENT_COUNT + 1]Component_Info{
 	{"HandSaw", "#HandSaw", size_of(Hand_Saw), 1, &Hand_Saw_fields[0]},
 	{"Lamp", "#Lamp", size_of(Lamp), 4, &Lamp_fields[0]},
 	{"Latent", "#Latent", size_of(Latent), 9, &Latent_fields[0]},
-	{"Log", "#Log", size_of(Log), 5, &Log_fields[0]},
 	{"Pack", "#Pack", size_of(Pack), 2, &Pack_fields[0]},
 	{"Part", "#Part", size_of(Part), 7, &Part_fields[0]},
 	{"Patch", "#Patch", size_of(Patch), 5, &Patch_fields[0]},
@@ -906,6 +904,8 @@ COMPONENTS := [COMPONENT_COUNT + 1]Component_Info{
 	{"Pump", "#Pump", size_of(Pump), 4, &Pump_fields[0]},
 	{"Record", "#Record", size_of(Record), 1, &Record_fields[0]},
 	{"Label", "#Label", size_of(Label), 1, &Label_fields[0]},
+	{"Bow", "#Bow", size_of(Bow), 3, &Bow_fields[0]},
+	{"Log", "#Log", size_of(Log), 5, &Log_fields[0]},
 	{"Stack", "#Stack", size_of(Stack), 3, &Stack_fields[0]},
 	{"Leather", "#Leather", size_of(Leather), 2, &Leather_fields[0]},
 	{"Stamp", "#Stamp", size_of(Stamp), 2, &Stamp_fields[0]},

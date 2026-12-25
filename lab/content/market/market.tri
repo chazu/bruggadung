@@ -75,17 +75,17 @@ package market
 // reads at a glance.
 #Stall: #Container & {}
 
-stall_seen: #Seen & { kindOf: "#Stall" } @family(seen)
-stall_look: #Look & { kindOf: "#Stall", look: "stall", prevails: 1 } @family(looks)
+stall_seen: #Seen & { kindOf: #Stall } @family(seen)
+stall_look: #Look & { kindOf: #Stall, look: "stall", prevails: 1 } @family(looks)
 
 stall:       #Stall & { material: "oak", mass: 20kg, capacity: 8 }
 price_board: #Label & { material: "oak", mass: 2kg, legible: 3 }
-board_look:  #Look & { kindOf: "price_board", look: "board" } @family(looks)
+board_look:  #Look & { ofBlueprint: "price_board", look: "board" } @family(looks)
 
 // A second board, for a second kind of goods: of birch, to tell it from
 // the first.
 price_sign: #Label & { material: "birch", mass: 1kg, legible: 3 }
-sign_look:  #Look & { kindOf: "price_sign", look: "board" } @family(looks)
+sign_look:  #Look & { ofBlueprint: "price_sign", look: "board" } @family(looks)
 
 // So many coins; and a lot: so many units, for so many coins.
 #Costing: { coins: int & >=0 & <=100000 }

@@ -116,3 +116,53 @@ void test_generation_counters_pass_2_32(void)
     tri_arena_free(a);
     tri_content_free(c);
 }
+
+/* A match lists 16 residuals, each of up to 127 characters; what it leaves
+ * out, it counts (REVIEW.md §4.2, defect 8). */
+void test_residuals_omitted(void)
+{
+    char src[4096];
+    size_t k = (size_t) snprintf(src, sizeof src, "#Many: {");
+    for (int i = 0; i < 20; i++) k += (size_t) snprintf(src + k, sizeof src - k, "%s f%d: int", i ? "," : "", i);
+    k += (size_t) snprintf(src + k, sizeof src - k, " }\nall: #Many & {");
+    for (int i = 0; i < 20; i++) k += (size_t) snprintf(src + k, sizeof src - k, "%s f%d: 1", i ? "," : "", i);
+    k += (size_t) snprintf(src + k, sizeof src - k,
+                           " }\n#Chain: { a_rather_long_name_for_a_feature: #Chain, v: int }\n"
+                           "far: #Chain & { a_rather_long_name_for_a_feature: { a_rather_long_name_for_a_feature: "
+                           "{ a_rather_long_name_for_a_feature: { a_rather_long_name_for_a_feature: { v: 1 } } } } }\n");
+    const char *names[] = { "many.tri" };
+    const char *srcs[] = { src };
+    TriContent *c = load(names, srcs, 1);
+    CHECK(tri_content_ok(c));
+    if (!tri_content_ok(c)) { dump_diags(c); tri_content_free(c); return; }
+    TriArena *a = tri_arena_new();
+    TriMatchResult r;
+    CHECK(tri_match_instance(c, "all", tri_value(c, "#Many", a, NULL, 0), &r) == TRI_UNKNOWN);
+    CHECK(r.nresidual == TRI_MAX_RESIDUAL && r.nomitted == 4);
+    CHECK(tri_match_instance(c, "all", tri_value(c, "#Many & { f0: 1, f1: 1, f2: 1, f3: 1 }", a, NULL, 0), &r) == TRI_UNKNOWN);
+    CHECK(r.nresidual == TRI_MAX_RESIDUAL && r.nomitted == 0);
+    /* too long a path is left out, not cut to name another node */
+    const char *deep = "#Chain & { a_rather_long_name_for_a_feature: { a_rather_long_name_for_a_feature: "
+                       "{ a_rather_long_name_for_a_feature: { a_rather_long_name_for_a_feature: { v: int } } } } }";
+    CHECK(tri_match_instance(c, "far", tri_value(c, deep, a, NULL, 0), &r) == TRI_UNKNOWN);
+    CHECK(r.nresidual == 0 && r.nomitted == 1);
+    tri_arena_free(a);
+    tri_content_free(c);
+}
+
+/* Asking after names the content doesn't have leaves nothing behind (defect 11). */
+void test_lookups_leave_no_trace(void)
+{
+    TriContent *c = limits();
+    TriStats before, after;
+    tri_content_stats(c, &before);
+    char name[32];
+    for (int i = 0; i < 1000; i++) {
+        snprintf(name, sizeof name, "#Nobody%d", i);
+        CHECK(tri_type_named(c, name) == TRI_BOTTOM && !tri_pattern(c, name) && !tri_doc(c, name) &&
+              !tri_family_index(c, name) && !tri_at(c, tri_pattern(c, "box"), name));
+    }
+    tri_content_stats(c, &after);
+    CHECK(before.symbols == after.symbols);
+    tri_content_free(c);
+}

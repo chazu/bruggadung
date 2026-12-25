@@ -26,7 +26,7 @@ package water
     waterCapacity: volume & >=0mL & <=10m3   @field(content, saved, inspect, perceive(sight))
 }
 
-water_store_seen: #Seen & { kindOf: "#WaterStore" } @family(seen)
+water_store_seen: #Seen & { kindOf: #WaterStore } @family(seen)
 
 // An outlet on a water store: open, it delivers up to `rate` millilitres a
 // minute into what sits in it (a bucket), or onto its tile if nothing does.
@@ -37,10 +37,10 @@ water_store_seen: #Seen & { kindOf: "#WaterStore" } @family(seen)
     rate: int & >=0 & <=100000  @field(content, saved, proposable, inspect)
 }
 
-tap_seen: #Seen & { kindOf: "#Tap" } @family(seen)
+tap_seen: #Seen & { kindOf: #Tap } @family(seen)
 
-water_store_look: #Look & { kindOf: "#WaterStore", look: "water.store", prevails: 1 } @family(looks)
-tap_look:         #Look & { kindOf: "#Tap", look: "tap" } @family(looks)
+water_store_look: #Look & { kindOf: #WaterStore, look: "water.store", prevails: 1 } @family(looks)
+tap_look:         #Look & { kindOf: #Tap, look: "tap" } @family(looks)
 
 cistern: #Assembly & #WaterStore & { material: "oak", mass: 40kg, slots: 4, water: 15L, waterCapacity: 200L }
 tap:     #Tap & { material: "brass", mass: 300g, capacity: 1, rate: 5000 }
@@ -55,6 +55,9 @@ open_tap: #Operation & {
     }
     after: { item: #Tap & { open: true } }
 } @family(operations)
+
+// The effect in code that an operation here names (actions.tri).
+#Effect: "fill"
 
 // Fill a bucket from a tap: open it, and keep filling until the bucket holds
 // the command's amount (a watch on the bucket) or the source runs dry (the

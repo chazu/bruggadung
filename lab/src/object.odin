@@ -23,6 +23,7 @@ Object :: struct {
 // A new object of type T, its count 1. dealloc (the class's `<type>_dealloc`)
 // releases its fields: release frees the struct after it.
 object_new :: proc($T: typeid, dealloc: proc(obj: ^T)) -> ^T {
+	#assert(offset_of(T, object) == 0)     // released by its Object's address
 	o := new(T)
 	o.object = Object{1, transmute(proc(^Object))dealloc}
 	return o

@@ -50,6 +50,9 @@ package talk
 // (AGENCY.md §11).
 #WontSay: #Utterance & {}
 
+// The effects in code that operations here name (actions.tri).
+#Effect: "say" | "write" | "read"
+
 // Say something to an agent in reach. What is said is the command's.
 say: #Operation & {
     effect:   "say"
@@ -71,7 +74,7 @@ say: #Operation & {
     writing: text @field(saved, proposable, inspect)
 }
 
-record_seen: #Seen & { kindOf: "#Record" } @family(seen)
+record_seen: #Seen & { kindOf: #Record } @family(seen)
 
 // A label (ACTIONS.md §7's tag on a shelf): a record whose writing anyone
 // within `legible` tiles of it reads at a glance, on sighting it.
@@ -80,7 +83,7 @@ record_seen: #Seen & { kindOf: "#Record" } @family(seen)
     legible: int & >=0 & <=8                @field(content, saved, inspect, perceive(sight))
 }
 
-label_seen: #Seen & { kindOf: "#Label" } @family(seen)
+label_seen: #Seen & { kindOf: #Label } @family(seen)
 
 // Claims, in order: written, or told one after another.
 #Entries: { entries: [...#Telling] }
@@ -119,7 +122,7 @@ read: #Operation & {
 // honesty, and the risk of being found out (the thing in sight of someone).
 deny_it: #Lie & {
     title: "deny it"
-    score: [#Exposing & { exposing: "what", act: "#Taking" }, #Trait & { trait: "honesty", per: -5 },
+    score: [#Exposing & { exposing: "what", act: #Taking }, #Trait & { trait: "honesty", per: -5 },
             #Watched & { watched: "what", penalty: 20 }]
 } @family(lies)
 

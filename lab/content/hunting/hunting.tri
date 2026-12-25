@@ -40,6 +40,7 @@ package hunting
 #Agent: {
     stalking: *0 | int & >=0 & <=100 @field(content, saved, inspect)
 }
+#Skill: "stalking"
 
 // The tests' hunter (src/test_hunting.odin), who needn't eat.
 huntsman: #Agent & { material: "flesh", mass: 70kg, hands: 2, coat: "grey", trade: "hunter", stalking: 100 }
@@ -47,15 +48,15 @@ huntsman: #Agent & { material: "flesh", mass: 70kg, hands: 2, coat: "grey", trad
 // A bow: what a shot from it wounds; the chance in a hundred that a shot
 // from beside strikes, in a master's hands (`aim`), and how much less for
 // each tile further (`spread`).
-#Bow: #Body & {
+#Bow: #SetDown & {
     @component(Bow)
     wounds: *40 | int & >=1 & <=100 @field(content, saved, inspect)
     aim:    *80 | int & >=0 & <=100 @field(content, saved, inspect)
     spread: *25 | int & >=0 & <=100 @field(content, saved, inspect)
 }
 
-bow_seen: #Seen & { kindOf: "#Bow" } @family(seen)
-bow_look: #Look & { kindOf: "#Bow", look: "tool.bow" } @family(looks)
+bow_seen: #Seen & { kindOf: #Bow } @family(seen)
+bow_look: #Look & { kindOf: #Bow, look: "tool.bow" } @family(looks)
 
 bow: #Bow & { material: "oak", mass: 1kg }
 
@@ -72,6 +73,9 @@ crouch: #Operation & {
     }
     after: { actor: #Agent & { hiding: true } }
 } @family(operations)
+
+// The effect in code that an operation here names (actions.tri).
+#Effect: "shoot"
 
 // Shoot game within three tiles, the bow in hand: two seconds, with the
 // hands.
@@ -309,18 +313,18 @@ lie_in_wait: #Resting & {
 #Game: #Finding & {}
 
 game_in_sight: #Rule & {
-    premises:  [#Sighted & { sighted: "#Deer" }]
+    premises:  [#Sighted & { sighted: #Deer }]
     skill:     "stalking"
     mastery:   1
-    concludes: "#Game"
+    concludes: #Game
     weight:    20
 } @family(rules)
 
 hare_in_sight: #Rule & {
-    premises:  [#Sighted & { sighted: "#Hare" }]
+    premises:  [#Sighted & { sighted: #Hare }]
     skill:     "stalking"
     mastery:   1
-    concludes: "#Game"
+    concludes: #Game
     weight:    20
 } @family(rules)
 
@@ -328,7 +332,7 @@ hare_in_sight: #Rule & {
 take_the_shot: #Goal & {
     title:  "take the shot"
     done:   #Did & { did: "shoot" }
-    arises: { finding: "#Game", slot: "game", lapse: 10min, of: #Animal }
+    arises: { finding: #Game, slot: "game", lapse: 10min, of: #Animal }
     worth:  [#Flat & { value: 60 }]
 } @family(goals)
 

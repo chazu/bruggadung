@@ -34,7 +34,12 @@ looks_load :: proc(content: ^tri.Content) -> Looks {
 	family := tri.family_index(content, "looks")
 	for i: uint = 0; family != nil && i < tri.index_count(family); i += 1 {
 		node := node_of(content, cstring(tri.index_tag(family, i)))
-		kind, ok1 := looks_text(content, node, "kindOf")
+		kind, ok1 := looks_text(content, node, "ofBlueprint")
+		if !ok1 {
+			type: tri.Type
+			type, ok1 = kind_at(content, node, "kindOf")
+			if ok1 do kind = string(tri.type_name(content, type))
+		}
 		look, ok2 := looks_text(content, node, "look")
 		if !ok1 || !ok2 do continue
 		prevails, hi: i64

@@ -49,7 +49,7 @@ package firewood
 // containers at a glance.
 #Woodpile: #Container & {}
 
-woodpile_seen: #Seen & { kindOf: "#Woodpile" } @family(seen)
+woodpile_seen: #Seen & { kindOf: #Woodpile } @family(seen)
 
 // A standing tree, and what it is felled into: a trunk's blueprint.
 #Tree: #Body & {
@@ -57,9 +57,9 @@ woodpile_seen: #Seen & { kindOf: "#Woodpile" } @family(seen)
     fellsInto: text @field(content, saved, inspect)
 }
 
-tree_seen: #Seen & { kindOf: "#Tree" } @family(seen)
+tree_seen: #Seen & { kindOf: #Tree } @family(seen)
 
-tree_look: #Look & { kindOf: "#Tree", look: "tree" } @family(looks)
+tree_look: #Look & { kindOf: #Tree, look: "tree" } @family(looks)
 
 // A felled tree: a log of so many lengths (sawing/'s `lengths`), each cut
 // off as a log of its own (a blueprint), the last the trunk itself.
@@ -68,7 +68,7 @@ tree_look: #Look & { kindOf: "#Tree", look: "tree" } @family(looks)
     cutsInto: text @field(content, saved, inspect)
 }
 
-trunk_seen: #Seen & { kindOf: "#Trunk" } @family(seen)
+trunk_seen: #Seen & { kindOf: #Trunk } @family(seen)
 
 // What a log is split into: a stack's blueprint (oak firewood, unless
 // it says otherwise).
@@ -76,15 +76,15 @@ sawing.#Log: {
     splitsInto: *"firewood_20" | text @field(content, saved, inspect)
 }
 
-log_look:   #Look & { kindOf: "#Log", look: "log" } @family(looks)
-trunk_look: #Look & { kindOf: "#Trunk", look: "log.trunk" } @family(looks)
+log_look:   #Look & { kindOf: #Log, look: "log" } @family(looks)
+trunk_look: #Look & { kindOf: #Trunk, look: "log.trunk" } @family(looks)
 
 // An axe: for felling, bucking and splitting.
-#Axe: #Body & {}
+#Axe: #SetDown & {}
 
-axe_seen: #Seen & { kindOf: "#Axe" } @family(seen)
+axe_seen: #Seen & { kindOf: #Axe } @family(seen)
 
-tool_look: #Look & { kindOf: "#Axe", look: "tool" } @family(looks)
+tool_look: #Look & { kindOf: #Axe, look: "tool" } @family(looks)
 
 oak:   #Tree & { material: "oak", mass: 600kg, fellsInto: "oak_trunk" }
 birch: #Tree & { material: "birch", mass: 300kg, fellsInto: "birch_trunk" }

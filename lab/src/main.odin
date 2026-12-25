@@ -91,7 +91,7 @@ play :: proc(argv: []string, i: int) -> i32 {
 
 
 @(private = "file")
-run_cistern :: proc(name: string) -> i32 {
+run_cistern :: proc(name: string, save_: bool) -> i32 {
 	variant:  Cistern_Variant
 	scenario: ^Cistern
 	world:    ^World
@@ -103,14 +103,21 @@ run_cistern :: proc(name: string) -> i32 {
 		variant = .Earlier
 	} else if name == "cistern-e" {
 		variant = .Stops_Early
-	} else {
+	} else if name == "cistern-d" {
 		variant = .Reversed
+	} else {
+		return usage()
 	}
 	world = test_world(7)
 	if world == nil do return 1
 	release_shared_content_after_use()
 	scenario = autorelease(cistern_init_with_world(world, test_committer(world), variant))
 	cistern_run(scenario)
+	systems := []Saved_System{domain_as_saved_system(fluid_domain_as_domain(cistern_fluid(scenario)))}
+	if save_ {
+		fmt.printf("%s", save(world, cistern_committer(scenario), systems))
+		return 1 if cistern_failure_count(scenario) != 0 else 0
+	}
 	fmt.printf("== trace\n")
 	lines = committer_trace(cistern_committer(scenario))
 	for i := 0; i < len(lines); i += 1 do fmt.printf("%s\n", lines[i])
@@ -123,6 +130,7 @@ run_cistern :: proc(name: string) -> i32 {
 	fmt.printf("\n== checks\n")
 	lines = cistern_results(scenario)
 	for i := 0; i < len(lines); i += 1 do fmt.printf("%s\n", lines[i])
+	fmt.printf("state hash %016x\n", state_hash(world, systems))
 	return 1 if cistern_failure_count(scenario) != 0 else 0
 }
 
@@ -142,14 +150,14 @@ run_village :: proc(save_: bool, counters := false, days: i64 = VILLAGE_DAYS, lo
 		for line in village_counters(village) do fmt.eprintf("%s\n", line)
 	}
 	if save_ {
-		fmt.printf("%s", save(world, c, nil))
+		fmt.printf("%s", save(world, c, village_saved_systems(village)))
 		return 1 if village_failure_count(village) != 0 else 0
 	}
 	fmt.printf("== the village at t=%dms, boundary %d\n", world_time(world).ms, world_boundary(world))
 	for i: u64 = 1; i < world_next_id(world); i += 1 do fmt.printf("%s\n", world_describe_entity(world, Entity_ID(i)))
 	fmt.printf("\n== checks\n")
 	for line in village_results(village) do fmt.printf("%s\n", line)
-	fmt.printf("state hash %016x\n", world_state_hash(world))
+	fmt.printf("state hash %016x\n", state_hash(world, village_saved_systems(village)))
 	return 1 if village_failure_count(village) != 0 else 0
 }
 
@@ -162,7 +170,7 @@ run_scenario :: proc(name: string, save_: bool, menuAt: i64) -> i32 {
 	lines:    []string
 	entities: ^Store
 
-	if strings.has_prefix(name, "cistern") do return run_cistern(name)
+	if strings.has_prefix(name, "cistern") do return run_cistern(name, save_)
 	if name == "village" do return run_village(save_)
 	if name == "marked-nail" {
 		variant = .Base

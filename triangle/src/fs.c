@@ -760,8 +760,7 @@ bool path_parse(Content *c, const char *s, U32Vec *out)
     while (*s) {
         const char *e = strchr(s, '.');
         size_t len = e ? (size_t) (e - s) : strlen(s);
-        Sym name = sym_intern(&c->syms, s, len);
-        uint32_t f = feat_lookup(c, name);
+        uint32_t f = feat_lookup(c, sym_find(&c->syms, s, len));
         if (f == TRI_BOTTOM) return false;
         VEC_PUSH(*out, f);
         if (!e) break;
@@ -800,7 +799,7 @@ const TriNode *tri_at(const TriContent *cc, const TriNode *node, const char *pat
     for (const char *s = path; n && *s;) {
         const char *e = strchr(s, '.');
         size_t len = e ? (size_t) (e - s) : strlen(s);
-        uint32_t f = feat_resolve(c, sym_intern(&c->syms, s, len), n->type, NULL, NULL);
+        uint32_t f = feat_resolve(c, sym_find(&c->syms, s, len), n->type, NULL, NULL);
         if (f == TRI_BOTTOM) return NULL;
         n = node_at_lazy(c, n, &f, 1);
         if (!e) break;

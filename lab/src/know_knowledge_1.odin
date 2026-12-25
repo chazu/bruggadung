@@ -778,6 +778,31 @@ knowledge_grieved :: proc(self: ^Knowledge, claim: ^tri.Node, speaker: u32, stor
 }
 
 
+/* Told that someone never repaid the speaker (NEGOTIATION.md decision 16): a
+ * #Defaulted finding about them, its choice the speaker, on its word; and it
+ * trusts them less, as far as it trusts the speaker: by a wrong for a debt
+ * agreed, half of one for a debt in kind. The same told again changes
+ * nothing. */
+knowledge_never_repaid :: proc(self: ^Knowledge, claim: ^tri.Node, speaker: u32, store: ^Knowledge_Store, news: ^[dynamic]string) {
+	agreed: [16]u8
+
+	tc := world_tri(self.world)
+	me := knowledge_store_self_referent(store)
+	/* someone else of those looks: neither the speaker, nor itself */
+	debtor := knowledge_person(self, tri.at(tc, claim, "holder"), store, news, speaker, me) if tri.at(tc, claim, "holder") != nil else 0
+	if debtor == 0 || speaker == me do return
+	if old := knowledge_store_finding(store, "#Defaulted", debtor); old != nil && old.choice == speaker do return
+	trust := knowledge_store_trust_in(store, speaker)
+	f := Finding{kind = world_intern(self.world, "#Defaulted"), about = debtor, choice = speaker, credence = trust,
+	             rule = world_intern(self.world, "told"), time = world_time(self.world).ms}
+	knowledge_store_add_finding(store, f)
+	if v := tri.at(tc, claim, "agreed"); v != nil do tri.print(tc, v, &agreed[0], size_of(agreed))
+	wrong := i32(BG_WRONGED) if string(cstring(&agreed[0])) == "true" else i32(BG_WRONGED) / 2
+	knowledge_store_adjust_trust_in(store, debtor, -wrong * (trust + BG_TRUST_LIMIT) / (2 * BG_TRUST_LIMIT))
+	k1_say(news, fmt.tprintf("R%d never repaid R%d, R%d says", debtor, speaker, speaker))
+}
+
+
 /* A claim naming a holder of something (#ReservedFor, #OwnedBy): a finding
  * of the kind about the thing, recognized among the referents of its kind
  * that look alike, its choice the holder. */
@@ -923,9 +948,11 @@ knowledge_is_like :: proc(self: ^Knowledge, claim: ^tri.Node, speaker: u32, stor
 
 /* The referent of someone a claim names by how they look ("heard it from
  * ..."): one of that kind that looks alike, the lowest first, or a new one,
- * believed nowhere. 0 if the description says no more than its kind does. */
-knowledge_person :: proc(self: ^Knowledge, description: ^tri.Node, store: ^Knowledge_Store, news: ^[dynamic]string) -> u32 {
+ * believed nowhere. 0 if the description says no more than its kind does, or
+ * fits only those it can't be (`except`). */
+knowledge_person :: proc(self: ^Knowledge, description: ^tri.Node, store: ^Knowledge_Store, news: ^[dynamic]string, except: ..u32) -> u32 {
 	r: ^Referent
+	passed: bool
 	bare: ^tri.Node
 	m: ^Referent
 	tc: ^tri.Content
@@ -957,9 +984,17 @@ knowledge_person :: proc(self: ^Knowledge, description: ^tri.Node, store: ^Knowl
 	for i = 0; i < knowledge_store_count(store); i += 1 {
 		r = knowledge_store_referent_at(store, i)
 		if r.kind != nil && string(r.kind) == kind && knowledge_looks_alike(self, r, store, kind, features) {
+			if slice.contains(except, r.id) {
+				passed = true
+				continue
+			}
 			delete(concrete)
 			return r.id
 		}
+	}
+	if passed {
+		delete(concrete)
+		return 0
 	}
 	m           = knowledge_store_add_referent(store, 0)
 	m.kind      = strings.clone_to_cstring(kind)
@@ -1136,6 +1171,11 @@ knowledge_believe :: proc(self: ^Knowledge, content: cstring, speaker: u32, reco
 	}
 	if claim != nil && tri.subtype(tc, tri.node_type(claim), tri.type_named(tc, "#Grievance")) != 0 {
 		knowledge_grieved(self, claim, speaker, store, news)
+		tri.arena_free(arena)
+		return
+	}
+	if claim != nil && tri.type_named(tc, "#NeverRepaid") != 0 && tri.subtype(tc, tri.node_type(claim), tri.type_named(tc, "#NeverRepaid")) != 0 {
+		knowledge_never_repaid(self, claim, speaker, store, news)
 		tri.arena_free(arena)
 		return
 	}
@@ -1962,7 +2002,6 @@ know_rules :: proc(self: ^Knowledge) -> []Read_Rule {
 	v:    ^tri.Node
 	lo:   i64
 	hi:   i64
-	n:    uint
 	text: [64]u8
 
 	if self.rulesRead do return self.rules[:]
@@ -1975,11 +2014,8 @@ know_rules :: proc(self: ^Knowledge) -> []Read_Rule {
 		rule.tag  = world_intern(self.world, cstring(tri.index_tag(family, i)))
 		v = tri.at(tc, rule.node, "deliberate")
 		rule.deliberate = v != nil && tri.node_type(v) == tri.type_named(tc, "true")
-		v = tri.at(tc, rule.node, "concludes")
-		n = tri.print(tc, v, &text[0], size_of(text)) if v != nil else 0
-		if n >= 3 {
-			text[n - 1] = 0
-			rule.concludes = world_intern(self.world, cstring(&text[1]))
+		if finding, ok := kind_at(tc, rule.node, "concludes"); ok {
+			rule.concludes = world_intern(self.world, tri.type_name(tc, finding))
 		}
 		v = tri.at(tc, rule.node, "mastery")
 		rule.mastery = lo if v != nil && tri.node_interval(v, &lo, &hi) != 0 && lo == hi else 0
@@ -2015,10 +2051,11 @@ know_rules :: proc(self: ^Knowledge) -> []Read_Rule {
 				p.n    = lo
 			} else if v = tri.at(tc, premise, "near"); v != nil && tri.print(tc, v, &text[0], size_of(text)) > 2 {
 				p.kind = .Near
-			} else if v = tri.at(tc, premise, "sighted"); v != nil && tri.print(tc, v, &text[0], size_of(text)) > 2 {
+			} else if kind, ok := kind_at(tc, premise, "sighted"); ok {
 				p.kind = .Sighted
+				p.text = world_intern(self.world, tri.type_name(tc, kind))
 			}
-			if p.kind == .Sign || p.kind == .Formerly || p.kind == .Unworn || p.kind == .Near || p.kind == .Sighted {
+			if p.kind == .Sign || p.kind == .Formerly || p.kind == .Unworn || p.kind == .Near {
 				text[len(k1_buf(text[:])) - 1] = 0
 				p.text = world_intern(self.world, cstring(&text[1]))
 			}

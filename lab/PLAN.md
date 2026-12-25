@@ -234,7 +234,8 @@ list, 2026-11-06):
   only for the means of the duty, and they weigh it by the duty's worth
   to them, not kindness; the deal is the use of the thing (the
   household's axe, its coins to buy with), not a gift or a debt, without
-  haggling. Neighbours are never asked for a duty. To implement.
+  haggling. Neighbours are never asked for a duty. Built (NEGOTIATION.md
+  decision 15).
 - **A coin's worth** (NEGOTIATION.md open question 9): one constant
   (`BG_COIN_TENTHS`). Decided (2026-11-06): a coin is worth what it buys,
   to the agent: a portion of food's value to it over the last price it
@@ -242,7 +243,7 @@ list, 2026-11-06):
   coins it believes it and its household hold against a household's
   plenty (the 200 the woodcutter's coffer goal keeps), on money/'s curve
   for goods: short of coins, each is worth more. Knowing no price, the
-  constant. To implement. Later (the user's wish): a fuller model of
+  constant. Built (NEGOTIATION.md decision 14). Later (the user's wish): a fuller model of
   opportunity cost, a coin worth the best use the agent knows for it.
 - **An unpaid loan as a grievance** (NEGOTIATION.md open question 2): today
   only trust is lost. Decided (2026-11-06): social now, the law later.
@@ -253,7 +254,8 @@ list, 2026-11-06):
   softly: it was never agreed, so it is never a wrong. Later, once the
   village has a watch: a common law makes a loan unpaid by its term a
   wrong (penalty: confiscate what is owed), reported as a grievance
-  (INSTITUTIONS.md). To implement (the social half).
+  (INSTITUTIONS.md). The social half is built (NEGOTIATION.md decision
+  16).
 - **Asking in the village**: a starving agent asks its kin first, who are
   starving too, and neighbours have nothing in hand. Decided
   (2026-11-06): it asks those it knows, not only those in sight: kin

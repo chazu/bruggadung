@@ -15,9 +15,9 @@
 // - frozen:  its activities wait; risen, a stage long due ends at once
 //            (REALITY.md step 4; activities.tri).
 // - code:    an `effect` names a function in src/act_actions.odin
-//            (effect_drive, effect_walk, ...). #Effect lists them all: a
-//            topic's new named effect is added there and in the code
-//            together.
+//            (effect_drive, effect_walk, ...). #Effect has the root's
+//            own, and a topic adds its named effect to it, beside the
+//            operation, and in the code, together.
 // - code:    a declared effect is applied by one procedure for all
 //            (src/act_declared.odin), which resolves the operation against
 //            the truth: `after`, `moves`, `makes`, `consumes`, `emits`
@@ -45,7 +45,9 @@
 //            (src/act_activities.odin); they are compacted into digests
 //            after the world's history window (src/core_world.odin).
 
-#Effect: "drive" | "fill" | "walk" | "say" | "analyse" | "write" | "read" | "rotate" | "strike" | "copy" | "reveal" | "replace" | "cut" | "shape" | "issue" | "confiscate" | "arrest" | "flee" | "hit" | "work" | "service" | "shoot"
+// The named effects: walking's here; a topic adds its own beside the operation
+// that names it (`#Effect: "drive"`, nails/).
+#Effect: "walk"
 
 // Which roles an operation has is its roles' type: a structure's type is the
 // most general one with all its features.
@@ -112,7 +114,8 @@
 // of the kind its holder has already, if any (a harvest, with the armful).
 // `madeAs` says fields of what is made, where its blueprint's won't do: as
 // heavy as what it was carved from (`madeAs: #Body & { mass: $m }`), a
-// bond's two ends. With no `at` it is made nowhere, as a bond is.
+// bond's two ends. With no `at` it is made nowhere, as a bond is. A claim
+// made is its `claimant`'s, on what is `claimed` (law/'s custody).
 // Into a hand, a made thing goes as a moved one does.
 // An operation's `now` is the time its effect commits (`becomesAt: $now +
 // $k`), its `parameter` the command's (how many), its `said` and `written`
@@ -127,7 +130,7 @@
 #Moves:    #OfSome & { moved: ref, into: #Place, passes: bool, lends: bool, until: time }
 #Consumes: #OfSome & { consumed: ref, because: text }
 #Emits:    { event: text, subject: ref, other: ref, detail: text }
-#Makes:    { blueprint: text, at: #Place, called: text, splitFrom: ref, many: int & >=1, gathered: bool, madeAs: #Thing }
+#Makes:    { blueprint: text, at: #Place, called: text, splitFrom: ref, many: int & >=1, gathered: bool, madeAs: #Thing, claimant: ref, claimed: ref }
 #Changes:  { changedOf: text, changed: text, changedBy: int }
 
 // Looking at something within reach changes nothing in the world: it is

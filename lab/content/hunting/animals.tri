@@ -40,6 +40,7 @@ package hunting
     wary:     *0 | int & >=0 & <=100 @field(content, saved, inspect)
     instinct: *"" | text             @field(content, saved, inspect)
 }
+#Skill: "wary"
 
 // An instinct: an animal's routine (agency.tri): the goals it keeps, each
 // over its hours, every day.
@@ -56,11 +57,11 @@ grazing: #Instinct & {
 #Deer:   #Animal & {}
 #Hare:   #Animal & {}
 
-deer_seen: #Seen & { kindOf: "#Deer" } @family(seen)
-hare_seen: #Seen & { kindOf: "#Hare" } @family(seen)
+deer_seen: #Seen & { kindOf: #Deer } @family(seen)
+hare_seen: #Seen & { kindOf: #Hare } @family(seen)
 
-deer_look: #Look & { kindOf: "#Deer", look: "animal.deer" } @family(looks)
-hare_look: #Look & { kindOf: "#Hare", look: "animal.hare" } @family(looks)
+deer_look: #Look & { kindOf: #Deer, look: "animal.deer" } @family(looks)
+hare_look: #Look & { kindOf: #Hare, look: "animal.hare" } @family(looks)
 
 // A deer, and a hare; each dies into a carcass of its own (butchering.tri).
 deer: #Deer & { material: "flesh", mass: 60kg, coat: "brown", remains: "deer_carcass" }
@@ -73,10 +74,10 @@ standing_deer: #Deer & { material: "flesh", mass: 60kg, coat: "brown", remains: 
 #Danger: #Finding & {}
 
 wary_of_people: #Rule & {
-    premises:  [#Sighted & { sighted: "#Agent" }]
+    premises:  [#Sighted & { sighted: #Agent }]
     skill:     "wary"
     mastery:   1
-    concludes: "#Danger"
+    concludes: #Danger
     weight:    20
 } @family(rules)
 
@@ -86,7 +87,7 @@ wary_of_people: #Rule & {
 keep_away: #Goal & {
     title:  "keep away"
     done:   #Did & { did: "bolt" }
-    arises: { finding: "#Danger", slot: "danger", lapse: 1h, of: #Agent }
+    arises: { finding: #Danger, slot: "danger", lapse: 1h, of: #Agent }
     worth:  [#Flat & { value: 60 }]
 } @family(goals)
 
@@ -97,6 +98,9 @@ run_off: #Method & {
     pre:   { find: ["danger"], match: #Wariness & { danger: #Agent } }
     steps: [#Do & { op: "bolt", object: "danger" }]
 } @family(methods)
+
+// The effect in code that an operation here names (actions.tri).
+#Effect: "flee"
 
 // Bolting: a flight from one within sight, a dozen tiles in three seconds,
 // as fast as no person runs, and out of its sight.

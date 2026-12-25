@@ -36,6 +36,10 @@ typedef struct {
     size_t       nfiles;
     TriContent  *cur;            /* the latest load */
     TriContent  *good;           /* the latest load without errors (may be cur) */
+    TriContent  *others;         /* while a file doesn't parse: the rest, checked with the
+                                  * last text of it that did; else NULL */
+    Doc         *parsed;         /* the files as they last all parsed */
+    size_t       nparsed;
     TriDecl     *decls;          /* cur's declarations */
     size_t       ndecls;
     const char **names;          /* their names, sorted, for lookup */
@@ -125,6 +129,48 @@ static void free_strings(char **v, size_t n)
 
 static void lines_clear(void);
 
+/* Whether an error of `c` is in the file. */
+static int has_error(const TriContent *c, const char *path)
+{
+    const char *file;
+    int line, col;
+    for (size_t i = 0; i < tri_diag_count(c); i++)
+        if (tri_diag_is_error(c, i) && tri_diag_location(c, i, &file, &line, &col) && !strcmp(file, path)) return 1;
+    return 0;
+}
+
+/* A syntax error keeps the engine from checking anything: no file's types are
+ * known. So that the others keep their diagnostics while one is being edited,
+ * they are checked with the text of it that last parsed. Without one (it has
+ * never parsed), its names would all be missing, and nothing is checked. */
+static void check_others(Build *b)
+{
+    if (b->others) tri_content_free(b->others);
+    b->others = NULL;
+    if (tri_content_ok(b->cur) || tri_type_count(b->cur)) {     /* past parsing */
+        for (size_t i = 0; i < b->nparsed; i++) { free(b->parsed[i].path); free(b->parsed[i].text); }
+        free(b->parsed);
+        b->nparsed = b->nfiles;
+        b->parsed = malloc((b->nfiles ? b->nfiles : 1) * sizeof *b->parsed);
+        for (size_t i = 0; i < b->nfiles; i++) {
+            b->parsed[i].path = xstrdup(b->files[i]);
+            b->parsed[i].text = xstrdup(b->texts[i]);
+        }
+        return;
+    }
+    const char **texts = malloc((b->nfiles ? b->nfiles : 1) * sizeof *texts);
+    int known = 1;
+    for (size_t i = 0; i < b->nfiles && known; i++) {
+        texts[i] = b->texts[i];
+        if (!has_error(b->cur, b->files[i])) continue;
+        texts[i] = NULL;
+        for (size_t k = 0; k < b->nparsed; k++) if (!strcmp(b->parsed[k].path, b->files[i])) texts[i] = b->parsed[k].text;
+        known = texts[i] != NULL;
+    }
+    if (known) b->others = tri_content_load_strings((const char *const *) b->files, texts, b->nfiles);
+    free(texts);
+}
+
 static void build_reload(Build *b)
 {
     lines_clear();
@@ -145,6 +191,7 @@ static void build_reload(Build *b)
         if (b->good) tri_content_free(b->good);
         b->good = c;
     }
+    check_others(b);
     free(b->decls);
     free(b->names);
     b->ndecls = b->nnames = tri_decl_count(c);
@@ -804,8 +851,9 @@ static void publish(Build *b, const char *trigger)
         for (size_t k = 0; k < b->nfiles && !dup; k++) dup = !strcmp(b->published[i], b->files[k]);
         if (!dup) files[nf++] = xstrdup(b->published[i]);
     }
-    TriContent *c = b->cur;
     for (size_t f = 0; f < nf; f++) {
+        /* one that parses, while another doesn't: as checked with that one's last */
+        TriContent *c = b->others && build_text(b, files[f]) && !has_error(b->cur, files[f]) ? b->others : b->cur;
         const char *text = build_text(b, files[f]);
         if (!text) text = "";
         Str m = { 0 };

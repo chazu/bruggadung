@@ -1,12 +1,10 @@
 # Review: technical debt, and how Triangle is used
 
-> **Status: proposed.** Checked on 2026-11-19 against `5750de8`. A review,
-> not a design: nothing in it is decided until a change takes it up. Of
-> §5's order of work, item 5 is merged (`5750de8`). Of item 2, §4.2
-> defects 1, 2, 6, 9 and 10 are merged. Of item 1, `316e51b` removed
-> strndup and checks the content's format, and CI has no `make asan` job.
-> Items 3, 4 and 6 to 17 are not merged. This line and CHANGELOG.md are
-> item 18.
+> **Status: proposed, taken up in part.** Checked on 2026-12-25. A review,
+> not a design: nothing in it is decided until a change takes it up. §5's
+> order of work says of each item what has been done; items 1 to 5, 10 and
+> 18 are, and 6 to 9 and 11 in part. The findings in §2 to §4 are as they
+> were at `fa2e056`, but for the last column of §4.2's table.
 
 ## Status and scope
 
@@ -736,20 +734,20 @@ All reproduced with scratch files or probes outside the repository, unless
 marked. Those marked † were checked a second time, independently (re-run,
 or for (1) re-read at the lines cited).
 
-| # | Defect | Evidence | Size |
-| --- | --- | --- | --- |
-| 1 | **The unifier's path stack is 128 entries, unchecked**, and a list is a chain of `rest` arcs, so a list's length is depth. | `src/internal.h:451`, `src/fs.c:460` (read †). A conflict in item 128 of a list reports the wrong path; the write lands on the neighbouring `depth` field. Inside a struct, so ASan doesn't see it. | S |
-| 2 | **Generation counters are 32-bit and wrap into a crash.** | `src/fs.c:14`. After 2^32 operations a stale scratch pointer is trusted: SIGSEGV. The README lists the limit as a shortcut; at its own 1.6 M unifications a second it is 45 minutes of engine time. | S |
-| 3 | **Field attributes are found only along primary parents.** | `field_attr`, `src/load.c:3168`. `@widen` on `#Sized` applies to `#Sized & #Thing` and not to `#Thing & #Sized`; an `@fn` there is never called. No diagnostic. The content works around it already: "(Sized first: its size widens as #Sized says.)", `fastening/fastening.tri:27`. | M |
-| 4 | **`@field` flags vanish when two packages add a same-named field to one type.** | `src/types.c:1658` resolves the label in the type's package, not the declaring file's. Decision 12's own example (`cooking.larder`, `farming.larder`) yields both registry entries with no flags, and the content-field check is skipped. Latent: no component has two yet. | S |
-| 5 | **Copying an instance by name drops arithmetic, variant correlations and defaults.** † | `base: #Box & { girth: ($w + $h) * 2 }`, `derived: base & { w: 10mm, h: 20mm }` exports `girth: "length"`; inlined, `60mm`. CONTENT_LANGUAGE decision 5 says a name unifies a copy of its constraints. Blocks §3.1 by name. | M |
-| 6 | **The content hash ignores attributes and feature names.** † | Changing `@field` flags and `@vary`'s mode leaves the hash as it was. The hash guards `components.odin` and saves by ID; flags, generated field names and seeded construction can all change under it. | S |
-| 7 | **A plain name stops resolving when an unrelated package adds a homonym.** | `tri_type_named(c, "#Food")` returns bottom once a second package has a `#Food`; `tri_restore` and `tri_migrate` fail on the saved feature name. A mod that adds a homonym breaks saves and any of the lab's 113 `type_named` calls that name it. | M |
-| 8 | **Match results are truncated silently.** | `residual[16][128]` (`include/triangle.h:205`): a 17th residual is dropped, a long path cut at 127 characters (and may then resolve to a *different* node). Residuals are what agency turns into goals to find out. | S |
-| 9 | **A comment can break a load.** † | The clause prelude is injected on `strstr(src, "#Clause") \|\| strstr(src, "#Fact")` (`src/load.c:4310`). A file with `// see #Fact` and a type with a field `head` fails: "feature 'head' is introduced by both #Animal and #Clause". `#Factory` triggers it too. | S |
-| 10 | **Misspelt attributes are accepted.** † | `@feild(content)`, `@widen(banana)`, `@famly(x)` load with no diagnostic. A misspelt `@field` leaves a field unregistered; a misspelt `@family` drops a goal from agency without a word. | S |
-| 11 | **The symbol table only grows, and runtime text lives in it.** | Two million `tri_value` calls with distinct text: 2.3 MB to 220 MB. Lookups intern their argument even on a miss, through a cast-away `const`. Matters once names and utterances are generated. | M |
-| 12 | **One syntax error hides every other diagnostic.** | `perr` keeps the first error per file, and `finish_load` skips the hierarchy if any file failed. With 48 files in one build, the editor loses all type feedback while any file is mid-edit. | M |
+| # | Defect | Evidence | Size | Since |
+| --- | --- | --- | --- | --- |
+| 1 | **The unifier's path stack is 128 entries, unchecked**, and a list is a chain of `rest` arcs, so a list's length is depth. | `src/internal.h:451`, `src/fs.c:460` (read †). A conflict in item 128 of a list reports the wrong path; the write lands on the neighbouring `depth` field. Inside a struct, so ASan doesn't see it. | S | Fixed. |
+| 2 | **Generation counters are 32-bit and wrap into a crash.** | `src/fs.c:14`. After 2^32 operations a stale scratch pointer is trusted: SIGSEGV. The README lists the limit as a shortcut; at its own 1.6 M unifications a second it is 45 minutes of engine time. | S | Fixed. |
+| 3 | **Field attributes are found only along primary parents.** | `field_attr`, `src/load.c:3168`. `@widen` on `#Sized` applies to `#Sized & #Thing` and not to `#Thing & #Sized`; an `@fn` there is never called. No diagnostic. The content works around it already: "(Sized first: its size widens as #Sized says.)", `fastening/fastening.tri:27`. | M | Fixed. |
+| 4 | **`@field` flags vanish when two packages add a same-named field to one type.** | `src/types.c:1658` resolves the label in the type's package, not the declaring file's. Decision 12's own example (`cooking.larder`, `farming.larder`) yields both registry entries with no flags, and the content-field check is skipped. Latent: no component has two yet. | S | Fixed. |
+| 5 | **Copying an instance by name drops arithmetic, variant correlations and defaults.** † | `base: #Box & { girth: ($w + $h) * 2 }`, `derived: base & { w: 10mm, h: 20mm }` exports `girth: "length"`; inlined, `60mm`. CONTENT_LANGUAGE decision 5 says a name unifies a copy of its constraints. Blocks §3.1 by name. | M | Fixed, with two limits (EFFECTS.md, step 2). |
+| 6 | **The content hash ignores attributes and feature names.** † | Changing `@field` flags and `@vary`'s mode leaves the hash as it was. The hash guards `components.odin` and saves by ID; flags, generated field names and seeded construction can all change under it. | S | Fixed. |
+| 7 | **A plain name stops resolving when an unrelated package adds a homonym.** | `tri_type_named(c, "#Food")` returns bottom once a second package has a `#Food`; `tri_restore` and `tri_migrate` fail on the saved feature name. A mod that adds a homonym breaks saves and any of the lab's 113 `type_named` calls that name it. | M | Open. |
+| 8 | **Match results are truncated silently.** | `residual[16][128]` (`include/triangle.h:205`): a 17th residual is dropped, a long path cut at 127 characters (and may then resolve to a *different* node). Residuals are what agency turns into goals to find out. | S | Fixed: counted, not dropped unsaid. |
+| 9 | **A comment can break a load.** † | The clause prelude is injected on `strstr(src, "#Clause") \|\| strstr(src, "#Fact")` (`src/load.c:4310`). A file with `// see #Fact` and a type with a field `head` fails: "feature 'head' is introduced by both #Animal and #Clause". `#Factory` triggers it too. | S | Fixed. |
+| 10 | **Misspelt attributes are accepted.** † | `@feild(content)`, `@widen(banana)`, `@famly(x)` load with no diagnostic. A misspelt `@field` leaves a field unregistered; a misspelt `@family` drops a goal from agency without a word. | S | Fixed. |
+| 11 | **The symbol table only grows, and runtime text lives in it.** | Two million `tri_value` calls with distinct text: 2.3 MB to 220 MB. Lookups intern their argument even on a miss, through a cast-away `const`. Matters once names and utterances are generated. | M | Lookups intern nothing now; runtime text still grows the table. |
+| 12 | **One syntax error hides every other diagnostic.** | `perr` keeps the first error per file, and `finish_load` skips the hierarchy if any file failed. With 48 files in one build, the editor loses all type feedback while any file is mid-edit. | M | Fixed in the language server: the other files are checked with the text that last parsed. |
 
 1, 2 and 6 are small and should not wait. 3 and 5 decide what content can
 be written, so they come before §3.1 and §3.5.
@@ -995,29 +993,39 @@ their drift.
 
 1. CI green, and the lab's gate running: `strndup`, the four files,
    `fmt --check` in `make check`, independent jobs, `make asan` on Linux,
-   the installed binary and the version stamp (§4.1).
+   the installed binary and the version stamp (§4.1). *Done.*
 2. The engine's memory safety and the hash: §4.2 (1), (2), (6), and (9),
-   (10) while there. Regression tests for each.
+   (10) while there. Regression tests for each. *Done.*
 3. Open vocabularies (§3.4): each topic declares its own `#Effect` atom,
    `#Skill`, `#Order`; `#Burden` and `#Sellable` as traits. Content only.
+   *Done*, `#Burden` as carrying/'s `#SetDown`; market's goods stay a list,
+   being told by their unit.
 4. Kinds as patterns (§3.3, proposal 1). Content, and the few readers.
-5. Fixed caps that skip silently become errors (§4.4).
+   *Done.*
+5. Fixed caps that skip silently become errors (§4.4). *Done.*
 
 **Next** (the leverage; each proves itself against existing scenario
 hashes):
 
-6. §4.2 (3) and (5), which decide what content can say.
+6. §4.2 (3) and (5), which decide what content can say. *Done*, but for
+   (5)'s two limits.
 7. Declared effects for the 38 primitive ones, an operation at a time
-   (§3.1), with roles read generically.
+   (§3.1), with roles read generically. *Under way*: 19 are left, and the
+   roles (EFFECTS.md).
 8. One progression at full detail, retiring farming's, foraging's and
    perishing's domains (§3.2). This is also DETAIL_REGIMES.md's step 1.
+   *Done* for farming and foraging; perishing, which makes one thing of
+   another, still has its domain.
 9. `@names(family)` and resolving content into handles at load (§3.3,
    §3.11); a builder in place of print-and-parse, which is PERFORMANCE.md
-   decision 3.
+   decision 3. *Names are checked*: `@names(families)`, on goals and
+   operations, and a test of the slots (`slots_named`). The rest is open.
 10. Routines in content, by the path instincts already take (§3.6).
+    *Done* (lab/content/village/routines.tri).
 11. A test fixture, and the generative tests (§4.6); the state hash over
     every saved system, and the village saved and restored mid-week
-    (§4.5).
+    (§4.5). *Done*, but for the fixture: `random_actions`, `state_hash`,
+    `village_restored`.
 
 **Later** (needs design):
 
@@ -1031,7 +1039,7 @@ hashes):
 17. The lab's memory model, steps 3 to 6 (§4.4); the five large files, as
     each is next touched.
 18. The docs' status lines and the changelog (§4.8) can go at any time;
-    they are cheap and nothing waits on them.
+    they are cheap and nothing waits on them. *Done.*
 
 A test of whether this is working: **the next topic adds no Odin outside
 its tests.** Brewing (a progression, two declared effects, a way to *have

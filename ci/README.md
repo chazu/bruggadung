@@ -12,12 +12,14 @@ lab check` compares them against `lab/ci/scenario-hashes.txt`.
 | Linux | clang, make, git, Python 3 and Odin: `Dockerfile` does it, or is the image to build in | `docker build -t bruggadung ci`, then `docker run --rm -v "$PWD":/repo -w /repo bruggadung make check` (or one part's `check-<part>`), and `make asan` |
 | Windows | MSYS2, then `sh ci/windows/setup-msys2.sh` in an MSYS2 shell | Triangle only, in a CLANG64 shell: `make -C triangle CC=clang test cli-test lsp-test` |
 
-`.github/workflows/build.yml` runs all of this on each push. On macOS and
+`.github/workflows/build.yml` runs `make check` on each push. On macOS and
 Linux each `check-<part>` is a job of its own, so that one part's failure
-doesn't hide another's, and Linux runs `make asan` as one more.
-`check-triangle` tests what `make install` installs, too (`make -C triangle
-installed-test`): that it passes the command-line tests and names the
-tree's revision.
+doesn't hide another's. `check-triangle` tests what `make install`
+installs, too (`make -C triangle installed-test`): that it passes the
+command-line tests and names the tree's revision.
+
+`make asan` takes half an hour, so it is a workflow of its own, `asan.yml`:
+on `main`, and by hand (Actions, asan, Run workflow).
 
 Notes:
 - Triangle's build stamps the revision of its sources, which it asks git

@@ -9,7 +9,8 @@ package lab
  * decide; a refusal is traced with its reason. And what is nobody's, that
  * someone gets into its own hand (taken up, split off into it, made
  * there), is its own, and its household's: an ownership claim of the
- * holder's, and of each it has a kin bond toward.
+ * holder's, and of each it has a kin bond toward. And a body whose injury
+ * has reached 100 dies, whatever harmed it (act_actions.odin's `die`).
  *
  * (ported from the Objective-C lab's kinds/BGBodyKind.m)
  */
@@ -45,6 +46,16 @@ body_kind_react_to_event :: proc(self: ^Body_Kind, committer: ^Committer, event:
 	i:     uint
 	n:     uint
 
+	if event.kind == "changed" {
+		if event.detail != "Agent.injury" || !world_is_live(world, event.subject) do return
+		agent := (^Agent)(world_record(world, world_kind_named(world, "Agent"), event.subject))
+		if agent == nil || agent.injury < 100 do return
+		group = proposal_group_group_with_phase(.System, fmt.tprintf("Body reaction: %d dies of its injury", event.subject))
+		proposal_group_set_cause(group, event.index)
+		die(world, group, event.subject)
+		committer_submit(committer, group)
+		return
+	}
 	/* into its own hand, and nobody's: the holder's own from then on, and
 	 * its household's (made, caught, gathered, found) */
 	if (event.kind == "moved" || event.kind == "split" || event.kind == "created") && event.location.form == .Held_By {

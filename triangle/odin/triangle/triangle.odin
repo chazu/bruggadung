@@ -38,6 +38,7 @@ Stats :: struct {
 	parse_ms, hierarchy_ms, expansion_ms, instances_ms:   f64,
 	types, glb_types, leaf_types, features, instances:    c.size_t,
 	spec_bytes, load_bytes:                               c.size_t,
+	symbols:                                              c.size_t, // interned names and texts
 }
 
 Decl_Kind :: enum c.int {
@@ -73,6 +74,7 @@ Match_Result :: struct {
 	result:    Match,
 	nresidual: c.size_t,
 	residual:  [MAX_RESIDUAL][128]u8,
+	nomitted:  c.size_t, // residuals not listed: past the 16th, or too long a path
 	failure:   Failure, // set when incompatible
 }
 
@@ -80,6 +82,7 @@ Masses :: struct {
 	entailed, unknown, incompatible: u32,
 	nresidual:                       c.size_t,
 	residual:                        [MAX_RESIDUAL][128]u8,
+	nomitted:                        c.size_t,
 }
 
 Fn :: #type proc "c" (ctx: rawptr, content: ^Content, owner: ^Node, lo, hi: ^i64) -> c.int

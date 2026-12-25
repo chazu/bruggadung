@@ -15,8 +15,7 @@
 //             theft, seen or not, till the loan's term is over.
 // - talk:     a grievance is told to an office holder; a law is learned by
 //             reading or being told (#LawSays).
-// - code:     BGLawsBroken (whether an act breaks a law); effect_confiscate,
-//             effect_arrest, effect_flee; the #Taken and #Arrested findings.
+// - code:     BGLawsBroken (whether an act breaks a law); effect_flee; the #Taken and #Arrested findings.
 
 package institutions
 
@@ -63,29 +62,34 @@ wood_law:  #Law & { forbids: "#Taking", wrong: "unauthorized", brings: "fine", w
 // on whom it arrests.
 custody: #Claim & { kind: "custody" }
 
+// The effects in code that operations here name (actions.tri).
+#Effect: "flee"
+
 // Sanctions are operations an office gives its holders (decision 7), chosen
 // like any other. Confiscate: take a thing out of someone's hand into one's
 // own, in the watch's custody.
 confiscate: #Operation & {
-    effect:   "confiscate"
     duration: 2s
     uses:     ["hands"]
     roles: {
-        actor: #Agent & #OfficeHolder & { freeHands: >=1 }
-        item:  #Body & { place: #Held }
+        actor: #Agent & #OfficeHolder & { id: $a, freeHands: >=1 }
+        item:  #Body & { id: $i, place: #Held }
     }
+    moves: [#Moves & { moved: $i, into: #Held & { by: $a } }]
+    makes: [{ blueprint: "custody", called: "confiscated", claimant: $a, claimed: $i }]
 } @family(operations)
 
 // Arrest: take someone into the watch's custody. What the arrested does is
 // its own decision.
 arrest: #Operation & {
-    effect:   "arrest"
     duration: 3s
     uses:     ["hands"]
     roles: {
-        actor: #Agent & #OfficeHolder
-        item:  #Agent
+        actor: #Agent & #OfficeHolder & { id: $a }
+        item:  #Agent & { id: $i }
     }
+    makes: [{ blueprint: "custody", called: "under arrest", claimant: $a, claimed: $i }]
+    emits: [{ event: "arrested", subject: $i, other: $a }]
 } @family(operations)
 
 // Flee: run from someone up to four tiles off, straight away from them,
@@ -126,7 +130,7 @@ flee: #Operation & {
 report_wrong: #Goal & {
     title:  "report the theft"
     done:   #Did & { did: "say" }
-    arises: { finding: "#Taken", slot: "loot", lapse: 1h, of: #Body, exempt: "watch" }
+    arises: { finding: #Taken, slot: "loot", lapse: 1h, of: #Body, exempt: "watch" }
     worth:  [#Flat & { value: 15 }, #Loyal & { loyal: "loot", per: 3 }]
 } @family(goals)
 
@@ -150,7 +154,7 @@ tell_the_watch: #Method & {
 enforce: #Goal & {
     title:  "recover it and arrest the taker"
     done:   #Did & { did: "confiscate" }
-    arises: { finding: "#Taken", slot: "loot", lapse: 1h, of: #Body, duty: "watch" }
+    arises: { finding: #Taken, slot: "loot", lapse: 1h, of: #Body, duty: "watch" }
     worth:  [#Flat & { value: 30 }]
 } @family(goals)
 
@@ -172,7 +176,7 @@ take_it_back: #Method & {
 flee_arrest: #Goal & {
     title:  "get away"
     done:   #Did & { did: "flee" }
-    arises: { finding: "#Arrested", slot: "arrested", lapse: 60s, of: #Agent }
+    arises: { finding: #Arrested, slot: "arrested", lapse: 60s, of: #Agent }
     worth:  [#Flat & { value: 40 }, #Trait & { trait: "abiding", per: -8 }]
 } @family(goals)
 
@@ -191,7 +195,7 @@ run_off: #Method & {
 resist_arrest: #Goal & {
     title:  "resist"
     done:   #Did & { did: "hit" }
-    arises: { finding: "#Arrested", slot: "arrested", lapse: 60s, of: #Agent }
+    arises: { finding: #Arrested, slot: "arrested", lapse: 60s, of: #Agent }
     worth:  [#Flat & { value: 20 }, #Trait & { trait: "abiding", per: -8 }, #Trait & { trait: "temper", per: 4 },
              #Trait & { trait: "gentle", per: -1, veto: true }]
 } @family(goals)

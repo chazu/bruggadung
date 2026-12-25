@@ -1,6 +1,7 @@
 # Linux, to build and test everything: clang (Triangle's C, and Odin's
-# linker driver), make, Python (Triangle's tool tests), git (the revision
-# Triangle's build stamps), and Odin's release, pinned (as in install-odin.sh).
+# linker driver) with its sanitizer runtime (make asan), make, Python
+# (Triangle's tool tests), git (the revision Triangle's build stamps), and
+# Odin's release, pinned (as in install-odin.sh).
 # The repository is mounted from the host, owned by another user, so git is
 # told to trust it.
 #
@@ -12,7 +13,7 @@ ARG ODIN=dev-2026-10
 ARG TARGETARCH
 
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        clang lld make ca-certificates curl git python3 \
+        clang libclang-rt-18-dev lld make ca-certificates curl git python3 \
     && rm -rf /var/lib/apt/lists/* \
     && git config --system --add safe.directory '*'
 

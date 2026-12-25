@@ -154,6 +154,16 @@ uint32_t feat_resolve(const Content *c, Sym label, uint32_t ctx, Sym pkg, bool *
     return TRI_BOTTOM;
 }
 
+/* The feature a declaration of type t names by `label`, in a file of package
+ * pkg: that package's own, where it adds one, else the one it narrows, the
+ * type's package's before the root's. */
+uint32_t feat_declared(const Content *c, Sym label, uint32_t t, Sym pkg)
+{
+    uint32_t f = feat_resolve(c, label, t, pkg, NULL);
+    if (f != TRI_BOTTOM && c->feats.v[f].pkg == pkg) return f;
+    return feat_resolve(c, label, t, type_pkg(c, t), NULL);
+}
+
 Sym component_field_name(const Content *c, uint32_t f)
 {
     const FeatInfo *fi = &c->feats.v[f];
@@ -1388,7 +1398,7 @@ bool types_build(Content *c)
         }
         for (size_t i = 0; i < sets.n; i++) {
             SymVec *s = &sets.v[i];
-            qsort(s->v, s->n, sizeof(Sym), cmp_sym);
+            if (s->n) qsort(s->v, s->n, sizeof(Sym), cmp_sym);
             size_t k = 0;
             for (size_t j = 0; j < s->n; j++) if (!k || s->v[k - 1] != s->v[j]) s->v[k++] = s->v[j];
             s->n = k;
@@ -1658,7 +1668,7 @@ bool types_build(Content *c)
                     XField *fl = &x->u.st.fields[f];
                     for (int a = 0; a < fl->nattrs; a++) {
                         if (strcmp(fl->attrs[a].name, "field") != 0) continue;
-                        VEC_PUSH(ti->field_feats, feat_resolve(c, fl->label, t, type_pkg(c, t), NULL));
+                        VEC_PUSH(ti->field_feats, feat_declared(c, fl->label, t, ti->decls.v[k]->pkg));
                         VEC_PUSH(ti->field_attrs, &fl->attrs[a]);
                     }
                 }

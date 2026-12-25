@@ -225,6 +225,11 @@ static bool attr_flag(const char *s, const char *e)
     return attr_name_at(s, p) && e[-1] == ')';
 }
 
+static const char *attr_need_families(const char *args)
+{
+    return attr_list(args, attr_name_at) ? NULL : "comma-separated family names";
+}
+
 static bool attr_weight(const char *s, const char *e)
 {
     if (s == e) return false;
@@ -319,6 +324,7 @@ static const struct {
       attr_need_weights },
     { "variants", "@variants(n): the limit on an instance's variants", attr_need_count },
     { "family", "@family(name): the instance is in a pattern family", attr_need_name },
+    { "names", "@names(families): the field's text names an instance in one of the pattern families", attr_need_families },
     { "quickcheck", "@quickcheck(paths): quick-check paths for the instance's family", attr_need_paths },
     { "widen", "@widen(step): in memory decay, the field's interval widens by step", attr_need_step },
     { "embed", "@embed(file=path, type=text): the field is the file's text", attr_need_file },

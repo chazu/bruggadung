@@ -188,6 +188,7 @@ the parts listed in §2.
 | Variation attribute | `material: "steel" \| "brass" @vary(3, 1)` | Weights for seed variation, one per alternative (or per member of a named enum) |
 | Decay attribute | `height: length @widen(5cm)` | How far a number widens per step of memory decay |
 | Derived field | `torque: torque @fn(lever_torque)` | A value computed by registered code |
+| Named instance | `goal: text @names(goals)` | The text names an instance in one of the families, checked at load |
 | Instance attributes | `@family(operations)`, `@quickcheck(target.size)`, `@variants(128)` | Pattern family, its quick-check paths, and the variant cap |
 | Range distribution | `size: >=10mm & <=20mm @vary(mode: 11mm)` | A triangular draw peaked at the mode |
 | Arithmetic | `torque: $f * $a`, `girth: ($w + $h) * 2` | A constraint between tagged fields (§5) |

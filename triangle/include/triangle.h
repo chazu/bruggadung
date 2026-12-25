@@ -51,6 +51,7 @@ typedef struct {
     double parse_ms, hierarchy_ms, expansion_ms, instances_ms;
     size_t types, glb_types, leaf_types, features, instances;
     size_t spec_bytes, load_bytes;
+    size_t symbols;              /* interned names and texts, which stay until the content is freed */
 } TriStats;
 
 void        tri_content_stats(const TriContent *content, TriStats *stats);
@@ -217,6 +218,7 @@ typedef struct {
     TriMatch   result;
     size_t     nresidual;
     char       residual[TRI_MAX_RESIDUAL][128];
+    size_t     nomitted;         /* residuals not listed: past the 16th, or too long a path */
     TriFailure failure;          /* set when incompatible */
 } TriMatchResult;
 
@@ -239,6 +241,7 @@ typedef struct {
     uint32_t entailed, unknown, incompatible;
     size_t   nresidual;
     char     residual[TRI_MAX_RESIDUAL][128];
+    size_t   nomitted;           /* residuals not listed, as in TriMatchResult */
 } TriMasses;
 
 TriMasses tri_match_hypotheses(TriContent *content, const TriNode *pattern,
