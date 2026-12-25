@@ -69,7 +69,8 @@ For where each design doc stands, read the status line under its title.
 - 2026-11-19: a fixed cap that skipped silently is a cap fault, or a list
   that grows (REVIEW.md §4.4, §5 item 5; `f405c3a`, merge `5750de8`).
 - 2026-12-25: the sanitizer's runtime in the Linux image, and a stack of
-  8 MB on Windows (`9ae9fa5`).
+  8 MB on Windows (`9ae9fa5`). `make asan`, half an hour in CI, runs on
+  main and by hand, not on every push.
 - 2026-12-25: a scenario's save and state hash hold all its systems keep,
   minds and knowledge too; a village restored goes on as it would have;
   random actions checked for what they make or lose (REVIEW.md §4.5,

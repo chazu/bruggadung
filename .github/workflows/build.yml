@@ -2,8 +2,8 @@
 # Windows too. What each platform needs is in ci/README.md.
 #
 # Each part is a job of its own, the root Makefile's check-<part> (make check
-# runs them all), so that one part's failure doesn't hide another's. Linux runs
-# make asan as a job too.
+# runs them all), so that one part's failure doesn't hide another's. make asan
+# is asan.yml's.
 name: build
 
 on:
@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [check-triangle, check-tessera, check-orogen, check-lab, asan]
+        target: [check-triangle, check-tessera, check-orogen, check-lab]
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain image
