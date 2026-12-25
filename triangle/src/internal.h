@@ -556,6 +556,7 @@ TriNode *fs_generalise(Content *c, TriArena *out, TriNode *a, TriNode *b);
 
 /* runtime.c */
 void     families_build(Content *c);
+void     names_check(Content *c);                  /* the @names fields; after families_build */
 void     families_free(Content *c);
 void     family_record_failure(Content *c, uint32_t inst, const char *path);
 

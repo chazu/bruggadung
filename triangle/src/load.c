@@ -3241,8 +3241,6 @@ static TriNode *gen_copy(Content *c, TriArena *a, TriNode *n, const GenTarget *g
     return m;
 }
 
-/* An attribute on the declaration of feature f, looked up from type t along
- * primary parents: the nearest declaration that has it. */
 /* A field's attribute as type u's own declarations write it, or NULL. */
 static const char *own_field_attr(Content *c, uint32_t u, uint32_t f, const char *name)
 {
@@ -3285,6 +3283,128 @@ const char *field_attr(Content *c, uint32_t t, uint32_t f, const char *name)
 {
     uint32_t who;
     return nearest_field_attr(c, t, f, name, &who);
+}
+
+/* --- @names -------------------------------------------------------------------------------- */
+
+/* Where the source writes the text sym as feature f, beneath x. */
+static bool find_text(Content *c, const X *x, uint32_t f, Sym sym, bool here, Loc *loc)
+{
+    if (!x) return false;
+    switch (x->k) {
+    case X_ATOM:
+        if (!here || x->u.name != sym) return false;
+        *loc = x->loc;
+        return true;
+    case X_AND: case X_OR:
+        return find_text(c, x->u.bin.a, f, sym, here, loc) || find_text(c, x->u.bin.b, f, sym, here, loc);
+    case X_DEFAULT:
+        return find_text(c, x->u.sub, f, sym, here, loc);
+    case X_LIST:
+        for (int i = 0; i < x->u.list.n; i++) if (find_text(c, x->u.list.items[i], f, sym, false, loc)) return true;
+        return false;
+    case X_STRUCT:
+        for (int i = 0; i < x->u.st.n; i++) {
+            const XField *fl = &x->u.st.fields[i];
+            if (find_text(c, fl->value, f, sym, label_names(c, fl->label, f), loc)) return true;
+        }
+        return false;
+    default:
+        return false;
+    }
+}
+
+typedef struct {
+    Content *c;
+    InstInfo *in;
+    const uint8_t *named;        /* by feature: some type's declaration of it has @names */
+    U64Map seen;                 /* the nodes walked */
+    U64Map told;                 /* the texts reported, by their Sym */
+} NamesCheck;
+
+static bool in_family(Content *c, const char *s, const char *e, const char *name)
+{
+    for (size_t i = 0; i < c->families.n; i++) {
+        Family *f = &c->families.v[i];
+        if (strlen(f->name) != (size_t) (e - s) || memcmp(f->name, s, (size_t) (e - s))) continue;
+        for (size_t k = 0; k < f->insts.n; k++) if (!strcmp(c->insts.v[f->insts.v[k]].name, name)) return true;
+    }
+    return false;
+}
+
+static void names_check_text(NamesCheck *nc, TriNode *n, uint32_t type, uint32_t f)
+{
+    Content *c = nc->c;
+    const char *fams = field_attr(c, type, f, "names");
+    if (!fams) return;
+    Sym sym = NULL;
+    if (n->flags & NF_DIM) {
+        if (c->types.v[n->type].dim == DIM_TEXT && n->lo == n->hi) sym = (Sym) (intptr_t) n->lo;
+    } else if (!n->narcs && c->types.v[n->type].kind == TK_ATOM && is_leaf(c, n->type)) sym = c->types.v[n->type].name;
+    if (!sym) return;                                 /* not settled: nothing to name yet */
+    Buf text = { 0 };
+    buf_puts(&text, "");
+    string_decode(sym, &text);
+    bool ok = !text.s[0];                             /* "" names nothing, on purpose */
+    for (const char *s = fams; !ok && *s; ) {
+        while (*s == ',' || isspace((unsigned char) *s)) s++;
+        const char *e = s;
+        while (*e && *e != ',' && !isspace((unsigned char) *e)) e++;
+        if (e > s) ok = in_family(c, s, e, text.s);
+        s = e;
+    }
+    uint64_t was;
+    if (!ok && !u64map_get(&nc->told, (uint64_t) (uintptr_t) sym, &was)) {
+        u64map_put(&nc->told, (uint64_t) (uintptr_t) sym, 1);
+        Loc loc = nc->in->decls.v[0]->loc;
+        for (size_t k = 0; k < nc->in->decls.n; k++)
+            if (find_text(c, nc->in->decls.v[k]->value, f, sym, false, &loc)) break;
+        diag(c, true, loc, "%s: %s: \"%s\" is in no family it names (@names(%s))", nc->in->name, c->feats.v[f].label,
+             text.s, fams);
+    }
+    buf_free(&text);
+}
+
+static void names_check_node(NamesCheck *nc, TriNode *n)
+{
+    uint64_t was;
+    if ((n->flags & NF_DIM) || !n->narcs || u64map_get(&nc->seen, (uint64_t) (uintptr_t) n, &was)) return;
+    u64map_put(&nc->seen, (uint64_t) (uintptr_t) n, 1);
+    for (uint32_t i = 0; i < n->narcs; i++) {
+        if (nc->named[n->arcs[i].feat]) names_check_text(nc, n->arcs[i].val, n->type, n->arcs[i].feat);
+        names_check_node(nc, n->arcs[i].val);
+    }
+}
+
+/* Every instance's text in a field with @names(families) names an instance in
+ * one of them. */
+void names_check(Content *c)
+{
+    uint8_t *named = calloc(c->feats.n ? c->feats.n : 1, 1);
+    bool any = false;
+    for (uint32_t t = 0; t < c->types.n; t++)
+        for (size_t k = 0; k < c->types.v[t].decls.n; k++) {
+            const Decl *d = c->types.v[t].decls.v[k];
+            XPtrVec cj = { 0 };
+            conjuncts(d->value, &cj);
+            for (size_t j = 0; j < cj.n; j++)
+                for (int q = 0; cj.v[j]->k == X_STRUCT && q < cj.v[j]->u.st.n; q++) {
+                    const XField *fl = &cj.v[j]->u.st.fields[q];
+                    if (!attr_args(fl->attrs, fl->nattrs, "names")) continue;
+                    uint32_t f = feat_declared(c, fl->label, t, d->pkg);
+                    if (f != TRI_BOTTOM) { named[f] = 1; any = true; }
+                }
+            VEC_FREE(cj);
+        }
+    for (size_t i = 0; any && i < c->insts.n; i++) {
+        InstInfo *in = &c->insts.v[i];
+        if (in->pstate != 2) continue;
+        NamesCheck nc = { c, in, named, { 0 }, { 0 } };
+        for (size_t v = 0; v < in->vars.n; v++) names_check_node(&nc, in->vars.v[v].pattern);
+        u64map_free(&nc.seen);
+        u64map_free(&nc.told);
+    }
+    free(named);
 }
 
 static int64_t sat_add(int64_t a, int64_t b)
@@ -4478,6 +4598,7 @@ static void finish_load(Content *c, bool ok, double t0)
                 if (is_blueprint(c, i, &components)) check_blueprint(c, i);
             VEC_FREE(components);
             families_build(c);
+            names_check(c);
         }
         c->stats.instances_ms = now_ms() - t3;
         compute_hash(c);

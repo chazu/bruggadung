@@ -373,6 +373,7 @@ attributes after one field, and of declarations, doesn't.
 | `@variants(n)` | After an instance declaration | A positive whole number | The cap on the instance's variants. Default 64. |
 | `@family(name)` | After an instance declaration | A name | Put the instance in a pattern family, whose index is compiled at load (`tri_family_index`). |
 | `@quickcheck(p, …)` | After an instance declaration | Dotted feature paths | Quick-check paths for the instance's family. The family pools the paths of all its instances. |
+| `@names(f, …)` | After a field holding text | Family names | The text names an instance in one of the families (`goal: text @names(goals)`). Checked at load for every instance, however deep; `""` names nothing, and is allowed. |
 | `@widen(step)` | After a field | A quantity of the field's kind | In memory decay, the field's interval widens by `step` on each side per step, within what its type allows. Without it, a number is forgotten in one step. |
 | `@embed(file=path, type=text)` | After a field | `file`, and `type` unless the file ends in `.txt` | As CUE's: the field's value is unified with the file's contents, as text, read when the source is parsed. The path is relative to the source's directory and may not leave it (no absolute path, no `..`). Only `text` is supported; a file over 64 MB, or with a NUL byte, is an error. `rows: _ @embed(file="cellar.map", type=text)`. |
 | `@fn(name)` | After a field | A function name | The field's value is computed by C code registered with `tri_register_fn`. Construction and `tri_derive` call it. The field is never a variation point. |
@@ -734,7 +735,8 @@ The loader runs these steps once per content build:
    blueprint field is concrete or variation.
 6. Freeze the specs into their own arena.
 7. Compile each family's index from its `@quickcheck` paths.
-8. Record the content hash.
+8. Check that text in `@names` fields names an instance in a family.
+9. Record the content hash.
 
 The result never depends on the order of files or declarations: permuting
 them gives byte-identical specs and the same content hash. Type IDs are
@@ -884,6 +886,7 @@ location of the other declaration where there is one.
 | `@x(…): @x needs …` | A known attribute's arguments are not of the form it takes: `@widen(banana)`, `@variants(0)`, `@family()`. |
 | `X: @vary(…) after a declaration weights its top-level alternatives, and this declaration has none (put it after the field)` | Weights after a declaration whose value is a single structure. |
 | `X: @quickcheck path 'p' has an unknown feature` | |
+| `X: f: "t" is in no family it names (@names(…))` | The text of a field with `@names` isn't the name of an instance in any of the families: a misspelling, or an instance without its `@family`. |
 
 **Arithmetic**
 
