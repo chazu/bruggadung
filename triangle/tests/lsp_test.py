@@ -181,6 +181,14 @@ def main(exe):
     r = s.request("textDocument/definition", {"textDocument": {"uri": uri["instances.tri"]},
                                               "position": pos(INSTANCES, "#Tool", 1)})["result"]
     check(len(r) == 1, "definition survives a syntax error")
+    # another file is still checked, with the last text of this one that parsed
+    s.notify("textDocument/didOpen", {"textDocument": {"uri": uri["shop.tri"], "languageId": "triangle",
+                                                       "version": 1, "text": SHOP + "worse: #Bench & { legs: \"two\" }\n"}})
+    dg = s.diagnostics(uri["shop.tri"])
+    check(len(dg) == 1 and dg[0]["range"]["start"]["line"] == 4, "another file's conflict, beside a syntax error")
+    dg = s.diagnostics(uri["instances.tri"])
+    check(len(dg) == 1 and dg[0]["range"]["start"]["line"] == 4, "and the syntax error still")
+    s.notify("textDocument/didClose", {"textDocument": {"uri": uri["shop.tri"]}})
     text = INSTANCES + "bad: #Tool & { size: \"big\" }\n"
     s.notify("textDocument/didChange", {"textDocument": {"uri": uri["instances.tri"], "version": 4},
                                         "contentChanges": [{"text": text}]})
